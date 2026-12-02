@@ -13,6 +13,7 @@ use Magento\Sales\Api\Data\OrderStatusHistoryInterfaceFactory;
 use Magento\Sales\Api\OrderManagementInterface;
 use Magento\Sales\Api\OrderRepositoryInterface;
 use Magento\Sales\Api\OrderStatusHistoryRepositoryInterface;
+use Magento\Sales\Model\Order;
 use Magento\Sales\Model\Order\Payment\Transaction\BuilderInterface;
 use Magento\Sales\Model\Service\InvoiceService;
 use Paytrail\PaymentService\Gateway\Request\TokenRequestDataBuilder;
@@ -73,8 +74,8 @@ class Payment
     public function makeMitPayment($orderId, $cardToken)
     {
         try {
-            $order           = $this->orderRepository->get($orderId);
-            $customer        = $this->customerRepository->getById((int)$order->getCustomerId());
+            $order = $this->orderRepository->get($orderId);
+            $customer = $this->customerRepository->getById((int)$order->getCustomerId());
             $commandExecutor = $this->commandManagerPool->get('paytrail');
 
             $mitResponse = $commandExecutor->executeByCode(
@@ -161,7 +162,7 @@ class Payment
                 [\Magento\Sales\Model\Order\Payment\Transaction::RAW_DETAILS => (array)$mitResponse]
             );
 
-            $trans       = $this->transactionBuilder;
+            $trans = $this->transactionBuilder;
             $transaction = $trans->setPayment($payment)
                 ->setOrder($order)
                 ->setTransactionId($mitResponse->getTransactionId())
@@ -188,6 +189,23 @@ class Payment
     }
 
     /**
+     * Save comment to order.
+     *
+     * @param string $transactionComment
+     * @param OrderInterface $order
+     *
+     * @return void
+     * @throws CouldNotSaveException
+     */
+    public function saveHistoryComment(string $transactionComment, OrderInterface $order): void
+    {
+        $historyComment = $this->orderStatusHistoryFactory->create();
+        $historyComment->setStatus($order->getStatus())->setComment($transactionComment);
+        $this->orderManagement->addComment($order->getEntityId(), $historyComment);
+        $this->orderStatusHistoryRepository->save($historyComment);
+    }
+
+    /**
      * Get MIT payment request.
      *
      * @return MitPaymentRequest
@@ -204,28 +222,21 @@ class Payment
      * @param MitPaymentResponse $mitResponse
      *
      * @return void
-     * @throws \Magento\Framework\Exception\CouldNotSaveException
+     * @throws CouldNotSaveException
      */
     private function updateOrder(
-        OrderInterface     $order,
+        OrderInterface $order,
         MitPaymentResponse $mitResponse
     ): void {
+        $this->saveHistoryComment(
+            __('Transaction ID: ') . $mitResponse->getTransactionId(),
+            $order
+        );
 
-        $commentsArray = [
-            'pending_payment' => __('Transaction ID: ') . $mitResponse->getTransactionId(),
-            'processing'      => __('Payment has been completed')
-        ];
-
-        foreach ($commentsArray as $status => $comment) {
-            $historyComment = $this->orderStatusHistoryFactory->create();
-            $historyComment
-                ->setStatus($status)
-                ->setComment($comment);
-            $this->orderManagement->addComment($order->getEntityId(), $historyComment);
-            $this->orderStatusHistoryRepository->save($historyComment);
-        }
-
-        $order->setState(\Magento\Sales\Model\Order::STATE_PROCESSING);
+        $order->setState(Order::STATE_PROCESSING);
+        $order->setStatus($order->getConfig()->getStateDefaultStatus(Order::STATE_PROCESSING));
         $this->orderRepository->save($order);
+
+        $this->saveHistoryComment(__('Payment has been completed')->render(), $order);
     }
 }
