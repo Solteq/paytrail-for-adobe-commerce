@@ -1,7 +1,7 @@
 /**
  * Klarna Express Checkout button.
  *
- * Loads Klarna's Web SDK v2, mounts the payment presentation and button, dynamically resolves
+ * Loads Klarna's Web SDK v2, checks the payment presentation and mounts the button, dynamically resolves
  * shipping options against the Magento quote while the customer interacts with Klarna's UI, and
  * finally places/charges the order through the Paytrail module's Klarna AJAX endpoints.
  *
@@ -73,14 +73,17 @@ define([
     }
 
     /**
-     * Mount Klarna's presentation components (icon, header, subheader) if available.
+     * Check Klarna's payment presentation to decide whether the express button should be shown.
+     *
+     * Only the presentation instruction is used; no presentation components (icon, header, subheader)
+     * are mounted, so the template needs no extra mount targets besides #klarna-button-container.
      *
      * @param {Object} klarna
      * @param {Object} config
      * @return {Promise<Boolean>} false when Klarna instructs to hide itself
      */
-    async function mountPresentation(klarna, config) {
-        var presentation, paymentOption;
+    async function shouldShowKlarna(klarna, config) {
+        var presentation;
 
         try {
             presentation = await klarna.Payment.presentation({
@@ -125,7 +128,7 @@ define([
                     locale: config.locale
                 });
 
-                if (!await mountPresentation(klarna, config)) {
+                if (!await shouldShowKlarna(klarna, config)) {
                     $element.hide();
 
                     return;

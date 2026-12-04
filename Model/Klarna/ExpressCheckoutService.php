@@ -163,10 +163,17 @@ class ExpressCheckoutService
             $klarnaAddress = $payload['shippingAddress'] ?? [];
             $this->addressUpdater->applyFull($shippingAddress, $klarnaAddress);
 
-            if (!empty($payload['shippingOptionReference'])) {
+            if (!$quote->isVirtual()) {
+                // Always re-collect rates for the final (full) address: it can differ from the last estimate.
                 $shippingAddress->setCollectShippingRates(true);
                 $shippingAddress->collectShippingRates();
-                $shippingAddress->setShippingMethod($payload['shippingOptionReference']);
+
+                $shippingMethod = ($payload['shippingOptionReference'] ?? '') ?: $shippingAddress->getShippingMethod();
+                $rate = $shippingMethod ? $shippingAddress->getShippingRateByCode($shippingMethod) : false;
+                if (!$rate || $rate->getErrorMessage()) {
+                    throw new LocalizedException(__('The selected shipping option is no longer available.'));
+                }
+                $shippingAddress->setShippingMethod($shippingMethod);
             }
 
             $billingAddress = $quote->getBillingAddress();
@@ -229,7 +236,21 @@ class ExpressCheckoutService
             ]
         );
 
-        if ($response['error']) {
+        /** @var KlarnaPaymentResponse|null $klarnaResponse */
+        $klarnaResponse = $response['data'] ?? null;
+
+        // A transaction id means Paytrail has charged the customer. Trust it over the error flag: the client
+        // can report an error for a failure that happened after the charge request had already succeeded.
+        if ($klarnaResponse instanceof KlarnaPaymentResponse && $klarnaResponse->getTransactionId()) {
+            if (!empty($response['error'])) {
+                $this->log->error(\sprintf(
+                    'Klarna Express Checkout: order %s was charged (Paytrail transaction %s) despite client error: %s',
+                    $order->getIncrementId(),
+                    $klarnaResponse->getTransactionId(),
+                    $response['error']
+                ));
+            }
+        } elseif (!empty($response['error']) || !$klarnaResponse instanceof KlarnaPaymentResponse) {
             $this->cancelOrder($order);
 
             return [
@@ -237,9 +258,6 @@ class ExpressCheckoutService
                 'message' => __('Payment failed. Please try again or select another payment method.')->render(),
             ];
         }
-
-        /** @var KlarnaPaymentResponse $klarnaResponse */
-        $klarnaResponse = $response['data'];
 
         if ($klarnaResponse->getStepUpUrl()) {
             // Order stays in pending_payment, the existing receipt/callback controllers will finalize

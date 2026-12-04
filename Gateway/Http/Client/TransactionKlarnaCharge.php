@@ -66,7 +66,32 @@ class TransactionKlarnaCharge implements ClientInterface
             );
 
             $response["data"] = $paytrailClient->createKlarnaPaymentCharge($klarnaPayment);
+        } catch (RequestException $e) {
+            $this->log->error(\sprintf(
+                'Connection error to Paytrail Payment Service API: %s Error Code: %s',
+                $e->getMessage(),
+                $e->getCode()
+            ));
 
+            $response["error"] = $e->getMessage();
+
+            return $response;
+        } catch (\Exception $e) {
+            $this->log->error(
+                \sprintf(
+                    'A problem occurred during Paytrail Klarna charge request: %s',
+                    $e->getMessage()
+                ),
+                $e->getTrace()
+            );
+            $response["error"] = $e->getMessage();
+
+            return $response;
+        }
+
+        // The charge request has succeeded at this point. Logging must never turn it into an error response,
+        // otherwise a charged order would be treated as a failed payment and cancelled.
+        try {
             $this->log->debugLog(
                 'response',
                 sprintf(
@@ -77,23 +102,8 @@ class TransactionKlarnaCharge implements ClientInterface
                     $response["data"]->getError()
                 )
             );
-        } catch (RequestException $e) {
-            $this->log->error(\sprintf(
-                'Connection error to Paytrail Payment Service API: %s Error Code: %s',
-                $e->getMessage(),
-                $e->getCode()
-            ));
-
-            $response["error"] = $e->getMessage();
         } catch (\Exception $e) {
-            $this->log->error(
-                \sprintf(
-                    'A problem occurred during Paytrail Klarna charge request: %s',
-                    $e->getMessage()
-                ),
-                $e->getTrace()
-            );
-            $response["error"] = $e->getMessage();
+            // Intentionally ignored: see above.
         }
 
         return $response;

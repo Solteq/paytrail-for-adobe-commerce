@@ -2,7 +2,7 @@
 
 namespace Paytrail\PaymentService\Controller\Klarna;
 
-use Magento\Framework\App\ActionInterface;
+use Magento\Framework\App\Action\HttpPostActionInterface;
 use Magento\Framework\App\RequestInterface;
 use Magento\Framework\Controller\ResultFactory;
 use Paytrail\PaymentService\Logger\PaytrailLogger;
@@ -11,7 +11,7 @@ use Paytrail\PaymentService\Model\Klarna\ExpressCheckoutService;
 /**
  * AJAX endpoint handling Klarna Web SDK's "shippingoptionselect" event.
  */
-class SelectShippingOption implements ActionInterface
+class SelectShippingOption implements HttpPostActionInterface
 {
     /**
      * SelectShippingOption constructor.
