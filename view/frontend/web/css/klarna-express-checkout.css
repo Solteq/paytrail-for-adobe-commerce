@@ -1,0 +1,24 @@
+/*
+ * Klarna Express Checkout button on the cart page.
+ *
+ * Keep the button exactly as wide as the "Proceed to Checkout" button above it (which is width: 100% of the
+ * same .checkout-methods-items .item), instead of letting the SDK-rendered element use its own width.
+ */
+.paytrail-klarna-express-checkout,
+.paytrail-klarna-express-checkout #klarna-button-container {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
+}
+
+.paytrail-klarna-express-checkout #klarna-button-container > *,
+.paytrail-klarna-express-checkout #klarna-button-container iframe {
+    display: block;
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    box-sizing: border-box;
+    margin-left: 0;
+    margin-right: 0;
+}
