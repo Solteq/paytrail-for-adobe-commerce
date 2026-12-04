@@ -30,11 +30,7 @@ class LineItemsBuilder
         $lineItems = [];
 
         foreach ($quote->getAllVisibleItems() as $item) {
-            $lineItems[] = [
-                'name' => $item->getName(),
-                'quantity' => (int) $item->getQty(),
-                'totalAmount' => $this->toMinorUnits($this->getItemTotal($item)),
-            ];
+            $lineItems[] = $this->buildItemLine($item);
         }
 
         $shippingAddress = $quote->getShippingAddress();
@@ -59,6 +55,45 @@ class LineItemsBuilder
         }
 
         return $lineItems;
+    }
+
+    /**
+     * Build the line for a visible quote item.
+     *
+     * Klarna only accepts integer quantities. Rows with a decimal quantity (products sold in fractional
+     * units) are sent as a single line priced at the full row total, with the actual quantity in the name,
+     * instead of truncating the quantity.
+     *
+     * @param AbstractItem $item
+     * @return array
+     */
+    private function buildItemLine(AbstractItem $item): array
+    {
+        $qty = (float) $item->getQty();
+        $name = (string) $item->getName();
+        $quantity = (int) $qty;
+
+        if ($qty != $quantity) {
+            $name = \sprintf('%s (%s)', $name, $this->formatQty($qty));
+            $quantity = 1;
+        }
+
+        return [
+            'name' => $name,
+            'quantity' => $quantity,
+            'totalAmount' => $this->toMinorUnits($this->getItemTotal($item)),
+        ];
+    }
+
+    /**
+     * Format a decimal quantity without trailing zeros (e.g. 1.5000 -> "1.5").
+     *
+     * @param float $qty
+     * @return string
+     */
+    private function formatQty(float $qty): string
+    {
+        return rtrim(rtrim(number_format($qty, 4, '.', ''), '0'), '.');
     }
 
     /**
