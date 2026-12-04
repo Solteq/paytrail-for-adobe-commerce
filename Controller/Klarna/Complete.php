@@ -2,7 +2,7 @@
 
 namespace Paytrail\PaymentService\Controller\Klarna;
 
-use Magento\Framework\App\ActionInterface;
+use Magento\Framework\App\Action\HttpPostActionInterface;
 use Magento\Framework\App\RequestInterface;
 use Magento\Framework\Controller\ResultFactory;
 use Paytrail\PaymentService\Logger\PaytrailLogger;
@@ -12,7 +12,7 @@ use Paytrail\PaymentService\Model\Klarna\ExpressCheckoutService;
  * AJAX endpoint handling Klarna Web SDK's "complete" event: places the Magento order and charges it
  * through Paytrail.
  */
-class Complete implements ActionInterface
+class Complete implements HttpPostActionInterface
 {
     /**
      * Complete constructor.

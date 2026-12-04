@@ -105,14 +105,6 @@ define([
             return false;
         }
 
-        paymentOption = presentation.paymentOption;
-
-        if (paymentOption) {
-            paymentOption.icon.component({ shape: 'badge' }).mount('#klarna-payment-icon');
-            paymentOption.header.component().mount('#klarna-payment-header');
-            paymentOption.subheader.component().mount('#klarna-payment-subheader');
-        }
-
         return true;
     }
 

@@ -112,6 +112,10 @@ class ExpressCheckoutService
 
         $shippingAddress->setCollectShippingRates(true);
         $shippingAddress->collectShippingRates();
+        $rate = $shippingAddress->getShippingRateByCode($shippingOptionReference);
+        if (!$rate || $rate->getErrorMessage()) {
+            throw new LocalizedException(__('The selected shipping option is no longer available.'));
+        }
         $shippingAddress->setShippingMethod($shippingOptionReference);
 
         $quote->setTotalsCollectedFlag(false);
@@ -164,6 +168,7 @@ class ExpressCheckoutService
 
             $quote->getPayment()->importData(['method' => Config::CODE]);
             $quote->setInventoryProcessed(false);
+            $quote->setTotalsCollectedFlag(false);
             $quote->collectTotals();
             $this->quoteRepository->save($quote);
 
