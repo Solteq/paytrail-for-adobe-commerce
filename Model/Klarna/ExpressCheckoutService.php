@@ -140,6 +140,7 @@ class ExpressCheckoutService
      * charge it through Paytrail's Klarna conversion feature using the provided network session token.
      *
      * @param array $payload Expected keys: shippingAddress (array), networkSessionToken (string),
+     *                        approvedAmount (int, minor units shown in Klarna),
      *                        shippingOptionReference (string, optional).
      * @return array
      */
@@ -193,6 +194,25 @@ class ExpressCheckoutService
             $quote->setInventoryProcessed(false);
             $quote->setTotalsCollectedFlag(false);
             $quote->collectTotals();
+
+            // The customer approved a specific amount in Klarna's UI. The final address can change tax or
+            // shipping, and the cart can change in another tab: never charge an amount they did not see.
+            $approvedAmount = (int) ($payload['approvedAmount'] ?? 0);
+            $grandTotal = $this->lineItemsBuilder->getAmount($quote);
+            if ($approvedAmount !== $grandTotal) {
+                $this->log->error(\sprintf(
+                    'Klarna Express Checkout: approved amount %d does not match quote %s grand total %d',
+                    $approvedAmount,
+                    $quote->getId(),
+                    $grandTotal
+                ));
+
+                return [
+                    'success' => false,
+                    'message' => __('The order total has changed. Please review your cart and try again.')->render(),
+                ];
+            }
+
             $this->quoteRepository->save($quote);
 
             $orderId = $this->cartManagement->placeOrder($quote->getId());
@@ -250,6 +270,15 @@ class ExpressCheckoutService
                     $response['error']
                 ));
             }
+        } elseif (!$klarnaResponse instanceof KlarnaPaymentResponse && empty($response['declined'])) {
+            // No definitive answer from Paytrail (timeout, connection reset, 5xx): the customer may have been
+            // charged. Keep the order pending for the Paytrail callback instead of cancelling it.
+            $this->handleUnconfirmedCharge($order, (string) ($response['error'] ?? ''));
+
+            return [
+                'success' => true,
+                'redirectUrl' => 'checkout/onepage/success',
+            ];
         } elseif (!empty($response['error']) || !$klarnaResponse instanceof KlarnaPaymentResponse) {
             $this->cancelOrder($order);
 
@@ -364,6 +393,41 @@ class ExpressCheckoutService
         } catch (\Exception $e) {
             $this->log->error(\sprintf(
                 'Klarna Express Checkout: failed to deactivate quote for order %s: %s',
+                $order->getIncrementId(),
+                $e->getMessage()
+            ));
+        }
+    }
+
+    /**
+     * Handle a charge whose outcome is unknown because Paytrail did not return a definitive answer.
+     *
+     * The order stays in pending payment and the cart stays closed, so the customer cannot pay twice. The
+     * Paytrail callback finalizes the order if the charge went through; otherwise Magento's pending payment
+     * cleanup cancels it.
+     *
+     * @param Order $order
+     * @param string $error
+     * @return void
+     */
+    private function handleUnconfirmedCharge(Order $order, string $error): void
+    {
+        $this->log->critical(\sprintf(
+            'Klarna Express Checkout: charge outcome for order %s is unknown, order left pending: %s',
+            $order->getIncrementId(),
+            $error
+        ));
+
+        try {
+            $order->addCommentToStatusHistory(__(
+                'Klarna Express Checkout charge was not confirmed by Paytrail (%1). The order is waiting for the '
+                . 'Paytrail callback. Verify the payment in the Paytrail merchant panel before cancelling it.',
+                $error
+            ));
+            $this->orderRepository->save($order);
+        } catch (\Exception $e) {
+            $this->log->critical(\sprintf(
+                'Klarna Express Checkout: failed to add unconfirmed charge comment to order %s: %s',
                 $order->getIncrementId(),
                 $e->getMessage()
             ));

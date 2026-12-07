@@ -113,7 +113,10 @@ define([
 
     return function (config, element) {
         var $element = $(element),
-            selectedShippingOptionReference = '';
+            selectedShippingOptionReference = '',
+            // Amount (minor units) currently shown to the customer in Klarna's UI, sent with "complete"
+            // so the backend can refuse to charge anything else.
+            approvedAmount = config.amount;
 
         /**
          * Bootstraps the Klarna SDK and wires up the express checkout flow.
@@ -149,6 +152,7 @@ define([
                     }
 
                     selectedShippingOptionReference = data.selectedShippingOptionReference || '';
+                    approvedAmount = data.amount;
 
                     var response = {
                         amount: data.amount,
@@ -182,6 +186,7 @@ define([
                     }
 
                     selectedShippingOptionReference = reference;
+                    approvedAmount = data.amount;
 
                     return {
                         amount: data.amount,
@@ -203,7 +208,8 @@ define([
                             shippingOptionReference: shipping.shippingOptionReference
                                 || shippingOption.shippingOptionReference
                                 || selectedShippingOptionReference,
-                            networkSessionToken: stateContext.klarnaNetworkSessionToken || ''
+                            networkSessionToken: stateContext.klarnaNetworkSessionToken || '',
+                            approvedAmount: approvedAmount
                         });
                     } catch (e) {
                         data = { success: false, message: e.message };

@@ -44,6 +44,7 @@ class Complete implements HttpPostActionInterface
                 'shippingAddress' => (array) $this->request->getParam('shippingAddress', []),
                 'shippingOptionReference' => (string) $this->request->getParam('shippingOptionReference', ''),
                 'networkSessionToken' => (string) $this->request->getParam('networkSessionToken', ''),
+                'approvedAmount' => (int) $this->request->getParam('approvedAmount', 0),
             ];
 
             if ($payload['networkSessionToken'] === '') {
