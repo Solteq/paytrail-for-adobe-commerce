@@ -3,10 +3,13 @@
 namespace Paytrail\PaymentService\Model\Receipt;
 
 use Magento\Backend\Model\UrlInterface;
+use Magento\Email\Model\ResourceModel\Template as TemplateResource;
+use Magento\Email\Model\TemplateFactory;
 use Magento\Framework\App\Config\ScopeConfigInterface;
 use Magento\Framework\Mail\Template\TransportBuilder;
 use Magento\Sales\Api\OrderManagementInterface;
 use Magento\Sales\Model\Order;
+use Magento\Store\Model\ScopeInterface;
 use Paytrail\PaymentService\Exceptions\CheckoutException;
 use Paytrail\PaymentService\Gateway\Config\Config;
 use Paytrail\PaymentService\Logger\PaytrailLogger;
@@ -20,6 +23,8 @@ class CancelOrderService
      * @param TransportBuilder $transportBuilder
      * @param OrderManagementInterface $orderManagementInterface
      * @param PaytrailLogger $logger
+     * @param TemplateFactory $templateFactory
+     * @param TemplateResource $templateResource
      */
     public function __construct(
         private Config $gatewayConfig,
@@ -27,7 +32,9 @@ class CancelOrderService
         private ScopeConfigInterface $scopeConfig,
         private TransportBuilder $transportBuilder,
         private OrderManagementInterface $orderManagementInterface,
-        private PaytrailLogger $logger
+        private PaytrailLogger $logger,
+        private TemplateFactory $templateFactory,
+        private TemplateResource $templateResource
     ) {
     }
 
@@ -42,35 +49,76 @@ class CancelOrderService
     public function notifyCanceledOrder($currentOrder)
     {
         try {
-            if (filter_var($this->gatewayConfig->getNotificationEmail(), FILTER_VALIDATE_EMAIL)) {
-                $transport = $this->transportBuilder
-                    ->setTemplateIdentifier(
-                        $this->gatewayConfig->getRestoreOrderEmailTemplate($currentOrder->getStoreId())
-                    )
-                    ->setTemplateOptions([
-                        'area' => \Magento\Framework\App\Area::AREA_FRONTEND,
-                        'store' => \Magento\Store\Model\Store::DEFAULT_STORE_ID
-                    ])
-                    ->setTemplateVars([
-                        'order' => [
-                            'increment' => $currentOrder->getIncrementId(),
-                            'url' => $this->backendUrl->getUrl(
-                                'sales/order/view',
-                                ['order_id' => $currentOrder->getId()]
-                            )
-                        ]
-                    ])
-                    ->setFrom([
-                        'name' => $this->scopeConfig->getValue('general/store_information/name') . ' - Magento',
-                        'email' => $this->scopeConfig->getValue('trans_email/ident_general/email'),
-                    ])->addTo([
-                        $this->gatewayConfig->getNotificationEmail()
-                    ])->getTransport();
-                $transport->sendMessage();
+            $storeId = (int)$currentOrder->getStoreId();
+            $notificationEmail = $this->gatewayConfig->getNotificationEmail($storeId);
+            if (!filter_var($notificationEmail, FILTER_VALIDATE_EMAIL)) {
+                return;
             }
+
+            $transport = $this->transportBuilder
+                ->setTemplateIdentifier($this->resolveRestoreOrderTemplateId($storeId))
+                ->setTemplateOptions([
+                    'area' => \Magento\Framework\App\Area::AREA_FRONTEND,
+                    'store' => $storeId
+                ])
+                ->setTemplateVars([
+                    'order' => [
+                        'increment' => $currentOrder->getIncrementId(),
+                        'url' => $this->backendUrl->getUrl(
+                            'sales/order/view',
+                            ['order_id' => $currentOrder->getId()]
+                        )
+                    ]
+                ])
+                ->setFrom([
+                    'name' => $this->scopeConfig->getValue(
+                        'general/store_information/name',
+                        ScopeInterface::SCOPE_STORE,
+                        $storeId
+                    ) . ' - Magento',
+                    'email' => $this->scopeConfig->getValue(
+                        'trans_email/ident_general/email',
+                        ScopeInterface::SCOPE_STORE,
+                        $storeId
+                    ),
+                ])->addTo([
+                    $notificationEmail
+                ])->getTransport();
+            $transport->sendMessage();
         } catch (\Exception $e) {
             $this->logger->logData(\Monolog\Logger::ERROR, $e->getMessage());
         }
+    }
+
+    /**
+     * Resolve restore order template id, falling back to the module default when a custom template is missing.
+     *
+     * @param int $storeId
+     * @return string
+     */
+    private function resolveRestoreOrderTemplateId(int $storeId): string
+    {
+        $templateId = $this->gatewayConfig->getRestoreOrderEmailTemplate($storeId);
+        if (!is_numeric($templateId)) {
+            return $templateId;
+        }
+
+        $template = $this->templateFactory->create();
+        $this->templateResource->load($template, (int)$templateId);
+        if ($template->getId()) {
+            return $templateId;
+        }
+
+        $this->logger->logData(
+            \Monolog\Logger::WARNING,
+            sprintf(
+                'Restore order email template with id "%s" not found for store %d, using default template.',
+                $templateId,
+                $storeId
+            )
+        );
+
+        return Config::DEFAULT_RESTORE_ORDER_EMAIL_TEMPLATE;
     }
 
     /**

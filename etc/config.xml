@@ -22,7 +22,7 @@
         <is_gateway>0</is_gateway>
         <merchant_id></merchant_id>
         <merchant_secret></merchant_secret>
-        <restore_order_email_template>restore_order_notification</restore_order_email_template>
+        <restore_order_email_template>payment_paytrail_restore_order_email_template</restore_order_email_template>
         <skip_bank_selection>0</skip_bank_selection>
         <allowspecific>0</allowspecific>
         <can_initialize>1</can_initialize>
