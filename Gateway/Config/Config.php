@@ -57,6 +57,7 @@ class Config extends \Magento\Payment\Gateway\Config\Config
     public const KEY_REQUEST_LOG = 'request_log';
     public const KEY_DEFAULT_ORDER_STATUS = 'order_status';
     public const KEY_NOTIFICATION_EMAIL = 'recipient_email';
+    public const KEY_RESTORE_ORDER_EMAIL_TEMPLATE = 'restore_order_email_template';
     public const KEY_CANCEL_ORDER_ON_FAILED_PAYMENT = 'failed_payment_cancel';
     public const VAULT_CODE = 'paytrail_cc_vault';
     public const LOGO = 'payment/paytrail/logo';
@@ -394,6 +395,18 @@ class Config extends \Magento\Payment\Gateway\Config\Config
     public function getNotificationEmail($storeId = null)
     {
         return $this->getValue(self::KEY_NOTIFICATION_EMAIL, $storeId);
+    }
+
+    /**
+     * Get restore order notification email template identifier.
+     *
+     * @param string|int|null $storeId
+     *
+     * @return string
+     */
+    public function getRestoreOrderEmailTemplate($storeId = null): string
+    {
+        return (string)$this->getValue(self::KEY_RESTORE_ORDER_EMAIL_TEMPLATE, $storeId);
     }
 
     /**
