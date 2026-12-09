@@ -4,6 +4,7 @@ namespace Paytrail\PaymentService\Model\Receipt;
 
 use Magento\Backend\Model\UrlInterface;
 use Magento\Email\Model\ResourceModel\Template as TemplateResource;
+use Magento\Email\Model\Template\Config as EmailConfig;
 use Magento\Email\Model\TemplateFactory;
 use Magento\Framework\App\Config\ScopeConfigInterface;
 use Magento\Framework\Mail\Template\TransportBuilder;
@@ -25,6 +26,7 @@ class CancelOrderService
      * @param PaytrailLogger $logger
      * @param TemplateFactory $templateFactory
      * @param TemplateResource $templateResource
+     * @param EmailConfig $emailConfig
      */
     public function __construct(
         private Config $gatewayConfig,
@@ -34,7 +36,8 @@ class CancelOrderService
         private OrderManagementInterface $orderManagementInterface,
         private PaytrailLogger $logger,
         private TemplateFactory $templateFactory,
-        private TemplateResource $templateResource
+        private TemplateResource $templateResource,
+        private EmailConfig $emailConfig
     ) {
     }
 
@@ -66,7 +69,7 @@ class CancelOrderService
                         'increment' => $currentOrder->getIncrementId(),
                         'url' => $this->backendUrl->getUrl(
                             'sales/order/view',
-                            ['order_id' => $currentOrder->getId()]
+                            ['order_id' => $currentOrder->getId(), '_nosecret' => true]
                         )
                     ]
                 ])
@@ -99,13 +102,7 @@ class CancelOrderService
     private function resolveRestoreOrderTemplateId(int $storeId): string
     {
         $templateId = $this->gatewayConfig->getRestoreOrderEmailTemplate($storeId);
-        if (!is_numeric($templateId)) {
-            return $templateId;
-        }
-
-        $template = $this->templateFactory->create();
-        $this->templateResource->load($template, (int)$templateId);
-        if ($template->getId()) {
+        if ($this->templateExists($templateId)) {
             return $templateId;
         }
 
@@ -119,6 +116,31 @@ class CancelOrderService
         );
 
         return Config::DEFAULT_RESTORE_ORDER_EMAIL_TEMPLATE;
+    }
+
+    /**
+     * Check whether a template id points to an existing DB template or a registered file template.
+     *
+     * @param string $templateId
+     * @return bool
+     */
+    private function templateExists(string $templateId): bool
+    {
+        if (is_numeric($templateId)) {
+            $template = $this->templateFactory->create();
+            $this->templateResource->load($template, (int)$templateId);
+
+            return (bool)$template->getId();
+        }
+
+        try {
+            $parts = $this->emailConfig->parseTemplateIdParts($templateId);
+            $this->emailConfig->getTemplateLabel($parts['templateId']);
+
+            return true;
+        } catch (\UnexpectedValueException $e) {
+            return false;
+        }
     }
 
     /**
