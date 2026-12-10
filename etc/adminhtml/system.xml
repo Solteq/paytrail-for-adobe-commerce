@@ -39,6 +39,12 @@
                        showInWebsite="1" showInStore="1" canRestore="1">
                     <label>Email Address For Notifications</label>
                 </field>
+                <field id="restore_order_email_template" translate="label comment" type="select" sortOrder="21"
+                       showInDefault="1" showInWebsite="1" showInStore="1" canRestore="1">
+                    <label>Restore Order Notification Email Template</label>
+                    <comment>Email sent to the notification address when a payment is completed for a canceled order.</comment>
+                    <source_model>Paytrail\PaymentService\Model\Config\Source\RestoreOrderEmailTemplate</source_model>
+                </field>
                 <field id="skip_bank_selection" translate="label" type="select" sortOrder="1" showInDefault="1"
                        showInWebsite="1" showInStore="0" canRestore="1">
                     <label>Payment method selection on a separate page</label>

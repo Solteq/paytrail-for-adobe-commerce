@@ -44,7 +44,9 @@ class CancelOrderService
         try {
             if (filter_var($this->gatewayConfig->getNotificationEmail(), FILTER_VALIDATE_EMAIL)) {
                 $transport = $this->transportBuilder
-                    ->setTemplateIdentifier('restore_order_notification')
+                    ->setTemplateIdentifier(
+                        $this->gatewayConfig->getRestoreOrderEmailTemplate($currentOrder->getStoreId())
+                    )
                     ->setTemplateOptions([
                         'area' => \Magento\Framework\App\Area::AREA_FRONTEND,
                         'store' => \Magento\Store\Model\Store::DEFAULT_STORE_ID
@@ -54,7 +56,7 @@ class CancelOrderService
                             'increment' => $currentOrder->getIncrementId(),
                             'url' => $this->backendUrl->getUrl(
                                 'sales/order/view',
-                                ['order_id' => $currentOrder->getId()]
+                                ['order_id' => $currentOrder->getId(), '_nosecret' => true]
                             )
                         ]
                     ])
