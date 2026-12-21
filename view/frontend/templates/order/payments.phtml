@@ -126,7 +126,8 @@
     <?php endif; ?>
 
     <div id="payment-methods-modal">
-        <form method="post" action="<?= $escaper->escapeUrl('paytrail/card/change') ?>">
+        <form method="post" action="<?= $escaper->escapeUrl($block->getUrl('paytrail/card/change')) ?>">
+            <?= $block->getBlockHtml('formkey') ?>
             <input type="hidden" name="subscription_id" id="payment-change-card-subscription-input">
             <?= $block->getChildHtml('vault.cards.list') ?>
 
