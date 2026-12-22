@@ -25,15 +25,42 @@ class DeleteTest extends TestCase
     private const CUSTOMER_ID = 3;
     private const TOKEN_ID    = 30;
 
+    /**
+     * @var Session|MockObject
+     */
     private Session|MockObject $customerSession;
+    /**
+     * @var PaymentTokenManagementInterface|MockObject
+     */
     private PaymentTokenManagementInterface|MockObject $paymentTokenManagement;
+    /**
+     * @var CardManagementInterface|MockObject
+     */
     private CardManagementInterface|MockObject $cardManagement;
+    /**
+     * @var PreventAdminActions|MockObject
+     */
     private PreventAdminActions|MockObject $preventAdminActions;
+    /**
+     * @var LoggerInterface|MockObject
+     */
     private LoggerInterface|MockObject $logger;
+    /**
+     * @var Redirect|MockObject
+     */
     private Redirect|MockObject $redirect;
+    /**
+     * @var Delete
+     */
     private Delete $controller;
 
+    /**
+     * @var array
+     */
     private array $errors = [];
+    /**
+     * @var array
+     */
     private array $successes = [];
 
     protected function setUp(): void

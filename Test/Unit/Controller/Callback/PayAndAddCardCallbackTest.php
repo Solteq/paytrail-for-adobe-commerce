@@ -21,7 +21,6 @@ use Paytrail\PaymentService\Gateway\Validator\ResponseValidator;
 use Paytrail\PaymentService\Logger\PaytrailLogger;
 use Paytrail\PaymentService\Model\FinnishReferenceNumber;
 use Paytrail\PaymentService\Model\Receipt\ProcessPayment;
-use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 
@@ -29,19 +28,51 @@ class PayAndAddCardCallbackTest extends TestCase
 {
     private const CUSTOMER_ID = 1;
 
+    /**
+     * @var RequestInterface|MockObject
+     */
     private RequestInterface|MockObject $request;
+    /**
+     * @var ResponseValidator|MockObject
+     */
     private ResponseValidator|MockObject $responseValidator;
+    /**
+     * @var FinnishReferenceNumber|MockObject
+     */
     private FinnishReferenceNumber|MockObject $referenceNumber;
+    /**
+     * @var ProcessPayment|MockObject
+     */
     private ProcessPayment|MockObject $processPayment;
+    /**
+     * @var PaymentTokenFactory|MockObject
+     */
     private PaymentTokenFactory|MockObject $paymentTokenFactory;
+    /**
+     * @var PaymentTokenRepositoryInterface|MockObject
+     */
     private PaymentTokenRepositoryInterface|MockObject $tokenRepository;
+    /**
+     * @var PaymentTokenManagement|MockObject
+     */
     private PaymentTokenManagement|MockObject $paymentTokenManagement;
+    /**
+     * @var PaytrailLogger|MockObject
+     */
     private PaytrailLogger|MockObject $logger;
+    /**
+     * @var Order|MockObject
+     */
     private Order|MockObject $order;
+    /**
+     * @var PayAndAddCardCallback
+     */
     private PayAndAddCardCallback $controller;
 
     /**
      * Data passed to the JSON result.
+     *
+     * @var array
      */
     private array $responseData = [];
 
@@ -173,7 +204,9 @@ class PayAndAddCardCallbackTest extends TestCase
         $this->controller->execute();
     }
 
-    #[DataProvider('invalidCardDataProvider')]
+    /**
+     * @dataProvider invalidCardDataProvider
+     */
     public function testInvalidCardDataDoesNotBlockPaymentProcessing(array $override): void
     {
         $this->givenRequest($this->callbackParams($override));
@@ -270,7 +303,8 @@ class PayAndAddCardCallbackTest extends TestCase
         $gatewayConfig->method('getCcVaultCode')->willReturn(Config::CC_VAULT_CODE);
 
         $encryptor = $this->createMock(EncryptorInterface::class);
-        $encryptor->method('getHash')->willReturnCallback(static fn($value) => 'hash-' . hash('sha256', (string)$value));
+        $encryptor->method('getHash')
+            ->willReturnCallback(static fn($value) => 'hash-' . hash('sha256', (string)$value));
 
         $this->controller = new PayAndAddCardCallback(
             $this->createMock(Session::class),

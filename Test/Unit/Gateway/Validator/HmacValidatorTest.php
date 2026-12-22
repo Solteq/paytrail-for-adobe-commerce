@@ -15,6 +15,9 @@ class HmacValidatorTest extends TestCase
     private const MERCHANT_ID = 375917;
     private const SECRET      = 'SAIPPUAKAUPPIAS';
 
+    /**
+     * @var HmacValidator
+     */
     private HmacValidator $validator;
 
     protected function setUp(): void

@@ -8,7 +8,6 @@ use Magento\Vault\Api\Data\PaymentTokenInterface;
 use Paytrail\PaymentService\Api\Data\SubscriptionInterface;
 use Paytrail\PaymentService\Gateway\Config\Config;
 use Paytrail\PaymentService\Model\Validation\SubscriptionToken;
-use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 
@@ -16,8 +15,14 @@ class SubscriptionTokenTest extends TestCase
 {
     private const CUSTOMER_ID = 5;
 
+    /**
+     * @var SubscriptionToken
+     */
     private SubscriptionToken $validator;
 
+    /**
+     * @var SubscriptionInterface|MockObject
+     */
     private SubscriptionInterface|MockObject $subscription;
 
     protected function setUp(): void
@@ -34,7 +39,9 @@ class SubscriptionTokenTest extends TestCase
         $this->addToAssertionCount(1);
     }
 
-    #[DataProvider('invalidTokenProvider')]
+    /**
+     * @dataProvider invalidTokenProvider
+     */
     public function testInvalidTokenIsRejected(array $overrides, string $expectedMessage): void
     {
         $this->expectException(LocalizedException::class);
@@ -56,7 +63,9 @@ class SubscriptionTokenTest extends TestCase
         ];
     }
 
-    #[DataProvider('expiresAtProvider')]
+    /**
+     * @dataProvider expiresAtProvider
+     */
     public function testIsExpired(?string $expiresAt, bool $expected): void
     {
         $this->assertSame($expected, $this->validator->isExpired($expiresAt));

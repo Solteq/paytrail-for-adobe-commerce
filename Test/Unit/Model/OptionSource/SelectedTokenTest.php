@@ -23,8 +23,17 @@ class SelectedTokenTest extends TestCase
     private const SUBSCRIPTION_ID = 7;
     private const CUSTOMER_ID     = 1;
 
+    /**
+     * @var PaymentTokenManagement|MockObject
+     */
     private PaymentTokenManagement|MockObject $paymentTokenManagement;
+    /**
+     * @var Subscription|MockObject
+     */
     private Subscription|MockObject $subscription;
+    /**
+     * @var SelectedToken
+     */
     private SelectedToken $optionSource;
 
     protected function setUp(): void

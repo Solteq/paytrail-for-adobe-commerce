@@ -98,7 +98,11 @@ class RedirectIndexUnitTest extends TestCase
     /**
      * @var MockObject
      */
-    private            $ProviderForm;
+    private $ProviderForm;
+
+    /**
+     * @var MockObject
+     */
     private MockObject $resultMock;
 
     private function getSimpleMock($originalClassName)

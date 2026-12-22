@@ -16,7 +16,6 @@ use Paytrail\PaymentService\Controller\Adminhtml\Recurring\Save;
 use Paytrail\PaymentService\Gateway\Config\Config;
 use Paytrail\PaymentService\Model\Subscription;
 use Paytrail\PaymentService\Model\Validation\SubscriptionToken;
-use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 
@@ -27,13 +26,34 @@ class SaveTest extends TestCase
     private const CURRENT_TOKEN_ID = 10;
     private const NEW_TOKEN_ID     = 11;
 
+    /**
+     * @var SubscriptionRepositoryInterface|MockObject
+     */
     private SubscriptionRepositoryInterface|MockObject $subscriptionRepository;
+    /**
+     * @var PaymentTokenRepositoryInterface|MockObject
+     */
     private PaymentTokenRepositoryInterface|MockObject $paymentTokenRepository;
+    /**
+     * @var Subscription|MockObject
+     */
     private Subscription|MockObject $subscription;
+    /**
+     * @var Redirect|MockObject
+     */
     private Redirect|MockObject $redirect;
 
+    /**
+     * @var array
+     */
     private array $params = [];
+    /**
+     * @var array
+     */
     private array $errors = [];
+    /**
+     * @var array
+     */
     private array $successes = [];
 
     protected function setUp(): void
@@ -66,7 +86,9 @@ class SaveTest extends TestCase
         $this->assertSame(['Recurring payment has been saved.'], $this->successes);
     }
 
-    #[DataProvider('invalidTokenProvider')]
+    /**
+     * @dataProvider invalidTokenProvider
+     */
     public function testInvalidCardIsNotSaved(array $tokenData, string $expectedError): void
     {
         $this->givenParams(['entity_id' => self::SUBSCRIPTION_ID, 'selected_token' => self::NEW_TOKEN_ID]);
@@ -88,7 +110,10 @@ class SaveTest extends TestCase
         return [
             'expired'        => [['expires_at' => '2020-01-31 23:59:59'], 'The selected card has expired.'],
             'inactive'       => [['is_active' => false], 'The selected card is not active.'],
-            'other customer' => [['customer_id' => 99], "The selected card doesn't belong to the subscription's customer."],
+            'other customer' => [
+                ['customer_id' => 99],
+                "The selected card doesn't belong to the subscription's customer."
+            ],
             'not existing'   => [['entity_id' => null], 'The selected card does not exist.'],
         ];
     }
@@ -113,7 +138,9 @@ class SaveTest extends TestCase
         $this->createController()->execute();
     }
 
-    #[DataProvider('invalidRetryCountProvider')]
+    /**
+     * @dataProvider invalidRetryCountProvider
+     */
     public function testInvalidRetryCountIsRejected(string $retryCount): void
     {
         $this->givenParams(['entity_id' => self::SUBSCRIPTION_ID, 'retry_count' => $retryCount]);
@@ -206,7 +233,12 @@ class SaveTest extends TestCase
         $context->method('getResultFactory')->willReturn($resultFactory);
         $context->method('getMessageManager')->willReturn($messageManager);
 
-        return new Save($context, $this->subscriptionRepository, $this->paymentTokenRepository, new SubscriptionToken());
+        return new Save(
+            $context,
+            $this->subscriptionRepository,
+            $this->paymentTokenRepository,
+            new SubscriptionToken()
+        );
     }
 
     private function givenParams(array $params): void

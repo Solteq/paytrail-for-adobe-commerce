@@ -31,14 +31,38 @@ class ChangeTest extends TestCase
     private const SUBSCRIPTION_ID = 1;
     private const TOKEN_ID        = 20;
 
+    /**
+     * @var SubscriptionRepositoryInterface|MockObject
+     */
     private SubscriptionRepositoryInterface|MockObject $subscriptionRepository;
+    /**
+     * @var PaymentToken|MockObject
+     */
     private PaymentToken|MockObject $paymentTokenResource;
+    /**
+     * @var PaymentTokenRepositoryInterface|MockObject
+     */
     private PaymentTokenRepositoryInterface|MockObject $paymentTokenRepository;
+    /**
+     * @var PreventAdminActions|MockObject
+     */
     private PreventAdminActions|MockObject $preventAdminActions;
+    /**
+     * @var LoggerInterface|MockObject
+     */
     private LoggerInterface|MockObject $logger;
+    /**
+     * @var Change
+     */
     private Change $controller;
 
+    /**
+     * @var array
+     */
     private array $errors = [];
+    /**
+     * @var array
+     */
     private array $successes = [];
 
     protected function setUp(): void
