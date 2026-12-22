@@ -107,11 +107,11 @@ class ReceiptIndexUnitTest extends TestCase
 
         $this->quoteMock           = $this->getMockBuilder(Quote::class)
             ->disableOriginalConstructor()
-            ->setMethods(['setIsActive'])
+            ->onlyMethods(['setIsActive'])
             ->getMock();
-        $methods                   = ['setPath', 'setHeader', 'setHttpResponseCode', 'renderResult'];
-        $this->resultInterfaceMock = $this->getMockBuilder(ResultInterface::class)
-            ->setMethods($methods)
+        // Controller creates a redirect result, setPath() is not part of ResultInterface
+        $this->resultInterfaceMock = $this->getMockBuilder(\Magento\Framework\Controller\Result\Redirect::class)
+            ->onlyMethods(['setPath', 'setHeader', 'setHttpResponseCode', 'renderResult'])
             ->disableOriginalConstructor()
             ->getMock();
         $this->quoteRepositoryMock = $this->getSimpleMock(QuoteRepository::class);

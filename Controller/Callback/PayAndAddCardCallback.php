@@ -112,7 +112,7 @@ class PayAndAddCardCallback implements ActionInterface
             ) {
                 try {
                     $this->processCardToken($params, $order);
-                } catch (\Exception $e) {
+                } catch (\Throwable $e) {
                     // saving the card must not block processing of the payment itself
                     $this->logger->error('PayAndAddCard callback: unable to save card: ' . $e->getMessage());
                 }

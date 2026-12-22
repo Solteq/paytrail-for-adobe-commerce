@@ -66,7 +66,7 @@ class ResponseValidatorUnitTest extends TestCase
             \Magento\Payment\Gateway\Validator\ResultInterfaceFactory::class
         )
             ->disableOriginalConstructor()
-            ->setMethods(['create'])
+            ->onlyMethods(['create'])
             ->getMock();
 
 
@@ -185,5 +185,30 @@ class ResponseValidatorUnitTest extends TestCase
         $falseResult = $this->responseValidator->validateResponse($this->shouldFail);
 
         self::assertFalse($falseResult);
+    }
+
+    /**
+     * Missing params must produce an invalid result instead of an "Undefined array key" error.
+     *
+     * @return void
+     */
+    public function testMissingParamsProduceInvalidResult()
+    {
+        $this->resultInterfaceFactoryMock->expects($this->once())->method('create')
+            ->with($this->callback(static fn(array $data) => $data['isValid'] === false))
+            ->willReturn($this->resultMock);
+
+        $this->responseValidator->validate([]);
+    }
+
+    /**
+     * @return void
+     */
+    public function testMissingSignatureIsNotValidated()
+    {
+        $this->hmacValidatorMock->expects($this->never())->method('validateHmac');
+
+        self::assertFalse($this->responseValidator->validateResponse(['checkout-account' => '375917']));
+        self::assertFalse($this->responseValidator->validateResponse(['signature' => ['array']]));
     }
 }
