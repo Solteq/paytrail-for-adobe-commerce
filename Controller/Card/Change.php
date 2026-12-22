@@ -10,10 +10,13 @@ use Magento\Framework\Controller\Result\Redirect;
 use Magento\Framework\Controller\ResultFactory;
 use Magento\Framework\Controller\ResultInterface;
 use Magento\Framework\Exception\LocalizedException;
+use Magento\Vault\Api\PaymentTokenRepositoryInterface;
 use Magento\Vault\Model\ResourceModel\PaymentToken;
 use Paytrail\PaymentService\Api\Data\SubscriptionInterface;
 use Paytrail\PaymentService\Api\SubscriptionRepositoryInterface;
+use Paytrail\PaymentService\Model\Validation\CustomerData;
 use Paytrail\PaymentService\Model\Validation\PreventAdminActions;
+use Paytrail\PaymentService\Model\Validation\SubscriptionToken;
 use Psr\Log\LoggerInterface;
 
 class Change implements \Magento\Framework\App\ActionInterface
@@ -25,6 +28,9 @@ class Change implements \Magento\Framework\App\ActionInterface
      * @param PaymentToken $paymentToken
      * @param Session $customerSession
      * @param PreventAdminActions $preventAdminActions
+     * @param PaymentTokenRepositoryInterface $paymentTokenRepository
+     * @param CustomerData $customerDataValidator
+     * @param SubscriptionToken $subscriptionTokenValidator
      */
     public function __construct(
         private Context                         $context,
@@ -32,7 +38,10 @@ class Change implements \Magento\Framework\App\ActionInterface
         private LoggerInterface                 $logger,
         private PaymentToken                    $paymentToken,
         private Session                         $customerSession,
-        private PreventAdminActions             $preventAdminActions
+        private PreventAdminActions             $preventAdminActions,
+        private PaymentTokenRepositoryInterface $paymentTokenRepository,
+        private CustomerData                    $customerDataValidator,
+        private SubscriptionToken               $subscriptionTokenValidator
     ) {
     }
 
@@ -66,10 +75,23 @@ class Change implements \Magento\Framework\App\ActionInterface
 
         try {
             $subscription = $this->subscriptionRepositoryInterface->get((int)$subscriptionId);
-            $subscription->setSelectedToken((int)$selectedToken[SubscriptionInterface::FIELD_ENTITY_ID]);
+            $this->customerDataValidator->validateSubscriptionsCustomer(
+                $subscription,
+                (int)$this->customerSession->getCustomerId()
+            );
+
+            $paymentToken = $this->paymentTokenRepository->getById(
+                (int)$selectedToken[SubscriptionInterface::FIELD_ENTITY_ID]
+            );
+            $this->subscriptionTokenValidator->validate($paymentToken, $subscription);
+
+            $subscription->setSelectedToken((int)$paymentToken->getEntityId());
             $this->subscriptionRepositoryInterface->save($subscription);
 
             $this->context->getMessageManager()->addSuccessMessage(__('Card for subscription changed successfully'));
+        } catch (LocalizedException $e) {
+            $this->logger->warning($e->getMessage());
+            $this->context->getMessageManager()->addErrorMessage(__('Unable to change card: %1', $e->getMessage()));
         } catch (Exception $e) {
             $this->logger->error($e->getMessage());
             $this->context->getMessageManager()->addErrorMessage(__('Unable to change card'));

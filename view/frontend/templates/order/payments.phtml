@@ -126,19 +126,24 @@
     <?php endif; ?>
 
     <div id="payment-methods-modal">
-        <form method="post" action="<?= $escaper->escapeUrl($block->getUrl('paytrail/card/change')) ?>">
+        <?php /* The cards list contains per-card delete forms, so it must not be nested inside this form.
+                 Radios and the submit button are attached to it via the HTML "form" attribute. */ ?>
+        <form method="post"
+              id="paytrail-change-card-form"
+              action="<?= $escaper->escapeUrl($block->getUrl('paytrail/card/change')) ?>">
             <?= $block->getBlockHtml('formkey') ?>
             <input type="hidden" name="subscription_id" id="payment-change-card-subscription-input">
-            <?= $block->getChildHtml('vault.cards.list') ?>
-
-            <button type="button" id="add-new-payment-card">
-                <span><?= $escaper->escapeHtml(__('Add card')) ?></span>
-            </button>
-
-            <button type="submit">
-                <span><?= $escaper->escapeHtml(__('Change Card')) ?></span>
-            </button>
         </form>
+
+        <?= $block->getChildHtml('vault.cards.list') ?>
+
+        <button type="button" id="add-new-payment-card">
+            <span><?= $escaper->escapeHtml(__('Add card')) ?></span>
+        </button>
+
+        <button type="submit" form="paytrail-change-card-form">
+            <span><?= $escaper->escapeHtml(__('Change Card')) ?></span>
+        </button>
     </div>
 <?php endif; ?>
 
