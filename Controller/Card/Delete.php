@@ -67,7 +67,8 @@ class Delete implements HttpPostActionInterface
         }
 
         if ($this->preventAdminActions->isAdminAsCustomer()) {
-            $this->context->getMessageManager()->addErrorMessage(__('Admin user is not authorized for this operation'));
+            $this->context->getMessageManager()
+                ->addErrorMessage(__('Admin user is not authorized for this operation'));
 
             return $resultRedirect;
         }
@@ -85,17 +86,20 @@ class Delete implements HttpPostActionInterface
 
         try {
             $this->cardManagement->delete((string)$paymentToken->getEntityId());
-            $this->context->getMessageManager()->addSuccessMessage(__('Stored Payment Method was successfully removed'));
+            $this->context->getMessageManager()
+                ->addSuccessMessage(__('Stored Payment Method was successfully removed'));
         } catch (LocalizedException $e) {
             if (in_array($e->getRawMessage(), self::CUSTOMER_FACING_ERRORS, true)) {
                 $this->context->getMessageManager()->addErrorMessage($e->getMessage());
             } else {
                 $this->logger->error($e->getMessage());
-                $this->context->getMessageManager()->addErrorMessage(__('Deletion failure. Please try again.'));
+                $this->context->getMessageManager()
+                    ->addErrorMessage(__('Deletion failure. Please try again.'));
             }
         } catch (Exception $e) {
             $this->logger->error($e->getMessage());
-            $this->context->getMessageManager()->addErrorMessage(__('Deletion failure. Please try again.'));
+            $this->context->getMessageManager()
+                ->addErrorMessage(__('Deletion failure. Please try again.'));
         }
 
         return $resultRedirect;

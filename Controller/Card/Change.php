@@ -46,7 +46,9 @@ class Change implements \Magento\Framework\App\ActionInterface
     }
 
     /**
-     * @return ResultInterface|Redirect
+     * Change payment method for subscription.
+     *
+     * @return \Magento\Framework\App\ResponseInterface|Redirect|(Redirect&ResultInterface)|ResultInterface
      * @throws LocalizedException
      */
     public function execute()

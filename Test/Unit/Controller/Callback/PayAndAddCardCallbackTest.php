@@ -270,7 +270,7 @@ class PayAndAddCardCallbackTest extends TestCase
         $gatewayConfig->method('getCcVaultCode')->willReturn(Config::CC_VAULT_CODE);
 
         $encryptor = $this->createMock(EncryptorInterface::class);
-        $encryptor->method('getHash')->willReturnCallback(static fn($value) => 'hash-' . md5((string)$value));
+        $encryptor->method('getHash')->willReturnCallback(static fn($value) => 'hash-' . hash('sha256', (string)$value));
 
         $this->controller = new PayAndAddCardCallback(
             $this->createMock(Session::class),

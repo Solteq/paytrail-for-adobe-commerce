@@ -69,6 +69,8 @@ class SelectedToken implements \Magento\Framework\Data\OptionSourceInterface
     }
 
     /**
+     * Returns available vault cards for the customer.
+     *
      * @return array
      * @throws \Magento\Framework\Exception\InputException
      * @throws \Magento\Framework\Exception\NoSuchEntityException
@@ -101,8 +103,7 @@ class SelectedToken implements \Magento\Framework\Data\OptionSourceInterface
     }
 
     /**
-     * Keep the currently assigned card visible when it is no longer valid (e.g. expired),
-     * so the form doesn't silently switch to another card. Saving it is blocked server side.
+     * Keep the currently assigned card visible when it is no longer valid (e.g. expired)
      *
      * @param array $validTokenIds
      *
@@ -152,8 +153,9 @@ class SelectedToken implements \Magento\Framework\Data\OptionSourceInterface
     }
 
     /**
-     * @return int
-     * @throws \Magento\Framework\Exception\NoSuchEntityException
+     * Get order ID from subscription ID
+     *
+     * @return false|mixed
      */
     private function getOrderIdFromUrl()
     {
@@ -164,8 +166,9 @@ class SelectedToken implements \Magento\Framework\Data\OptionSourceInterface
     }
 
     /**
-     * @param $orderId
+     * Get customer ID from order ID
      *
+     * @param int $orderId
      * @return int|null
      * @throws \Magento\Framework\Exception\InputException
      * @throws \Magento\Framework\Exception\NoSuchEntityException
@@ -178,9 +181,10 @@ class SelectedToken implements \Magento\Framework\Data\OptionSourceInterface
     }
 
     /**
-     * @param $customerId
+     * Get vault card token from customer ID
      *
-     * @return array
+     * @param int|null $customerId
+     * @return \Magento\Vault\Api\Data\PaymentTokenSearchResultsInterface[]
      */
     private function getVaultCardToken($customerId)
     {
