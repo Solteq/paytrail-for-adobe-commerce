@@ -12,6 +12,7 @@ $ccNumberView = $escaper->escapeHtml($block->getNumberLast4Digits());
 <tr>
     <td data-th="<?= $escaper->escapeHtml(__('Select Card')) ?>" class="col select-card">
         <input type="radio"
+               form="paytrail-change-card-form"
                name="selected_token"
                value="<?= $escaper->escapeHtml($block->getToken()->getPublicHash()) ?>"
         />
@@ -31,7 +32,7 @@ $ccNumberView = $escaper->escapeHtml($block->getNumberLast4Digits());
     <td data-th="<?= $escaper->escapeHtml(__('Actions')) ?>" class="col actions">
         <form
             class="form"
-            action="<?= $escaper->escapeUrl($block->getUrl('vault/cards/deleteaction')) ?>"
+            action="<?= $escaper->escapeUrl($block->getUrl('paytrail/card/delete')) ?>"
             method="post"
             >
             <?= $block->getBlockHtml('formkey') ?>

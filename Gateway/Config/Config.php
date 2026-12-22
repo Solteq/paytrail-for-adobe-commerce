@@ -15,6 +15,7 @@ use Magento\Framework\UrlInterface;
 use Magento\Framework\Encryption\EncryptorInterface;
 use Magento\Payment\Model\CcConfigProvider;
 use Magento\Vault\Model\CustomerTokenManagement;
+use Paytrail\PaymentService\Model\Validation\SubscriptionToken;
 use Psr\Log\LoggerInterface;
 
 class Config extends \Magento\Payment\Gateway\Config\Config
@@ -97,6 +98,7 @@ class Config extends \Magento\Payment\Gateway\Config\Config
      * @param ComponentRegistrar $componentRegistrar
      * @param ReadFactory $readFactory
      * @param LoggerInterface $logger
+     * @param SubscriptionToken $subscriptionTokenValidator
      * @param string $methodCode
      * @param string $pathPattern
      */
@@ -112,6 +114,7 @@ class Config extends \Magento\Payment\Gateway\Config\Config
         private ComponentRegistrar      $componentRegistrar,
         private ReadFactory             $readFactory,
         private LoggerInterface         $logger,
+        private SubscriptionToken       $subscriptionTokenValidator,
         $methodCode = self::CODE,
         $pathPattern = self::DEFAULT_PATH_PATTERN
     ) {
@@ -541,7 +544,7 @@ class Config extends \Magento\Payment\Gateway\Config\Config
         $t = [];
 
         foreach ($tokens as $token) {
-            if ($token->getPaymentMethodCode() == self::VAULT_CODE && $token->getIsActive() && $token->getIsVisible()) {
+            if ($this->subscriptionTokenValidator->isUsable($token)) {
                 $cdata = json_decode($token->getTokenDetails(), true);
                 $t[$token->getEntityId()]["expires"] = $cdata['expirationDate'];
                 $t[$token->getEntityId()]["url"] = $this->getIconUrl($cdata["type"])['url'];

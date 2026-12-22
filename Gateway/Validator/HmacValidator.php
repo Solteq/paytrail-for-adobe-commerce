@@ -28,12 +28,14 @@ class HmacValidator
      */
     public function validateHmac(array $params, string $signature): bool
     {
+        $transactionId = (string)($params['checkout-transaction-id'] ?? '');
+
         try {
             $this->log->debugLog(
                 'request',
                 \sprintf(
                     'Validating Hmac for transaction: %s',
-                    $params["checkout-transaction-id"]
+                    $transactionId
                 )
             );
             $paytrailClient = $this->paytrailAdapter->initPaytrailMerchantClient();
@@ -42,7 +44,7 @@ class HmacValidator
         } catch (\Exception $e) {
             $this->log->error(sprintf(
                 'Paytrail PaymentService error: Hmac validation failed for transaction %s',
-                $params["checkout-transaction-id"]
+                $transactionId
             ));
 
             return false;
@@ -51,7 +53,7 @@ class HmacValidator
             'response',
             sprintf(
                 'Hmac validation successful for transaction: %s',
-                $params["checkout-transaction-id"]
+                $transactionId
             )
         );
 

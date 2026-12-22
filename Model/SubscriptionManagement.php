@@ -20,6 +20,7 @@ use Paytrail\PaymentService\Api\SubscriptionManagementInterface;
 use Paytrail\PaymentService\Api\SubscriptionRepositoryInterface;
 use Paytrail\PaymentService\Model\Api\ShowSubscriptionsDataProvider;
 use Paytrail\PaymentService\Model\Validation\CustomerData;
+use Paytrail\PaymentService\Model\Validation\SubscriptionToken;
 use Psr\Log\LoggerInterface;
 
 class SubscriptionManagement implements SubscriptionManagementInterface
@@ -39,6 +40,7 @@ class SubscriptionManagement implements SubscriptionManagementInterface
      * @param PaymentTokenRepositoryInterface $paymentTokenRepository
      * @param CustomerData $customerData
      * @param ShowSubscriptionsDataProvider $showSubscriptionsDataProvider
+     * @param SubscriptionToken $subscriptionTokenValidator
      */
     public function __construct(
         private UserContextInterface                $userContext,
@@ -52,7 +54,8 @@ class SubscriptionManagement implements SubscriptionManagementInterface
         private FilterGroupBuilder                  $groupBuilder,
         private PaymentTokenRepositoryInterface     $paymentTokenRepository,
         private CustomerData                        $customerData,
-        private ShowSubscriptionsDataProvider       $showSubscriptionsDataProvider
+        private ShowSubscriptionsDataProvider       $showSubscriptionsDataProvider,
+        private SubscriptionToken                   $subscriptionTokenValidator
     ) {
     }
 
@@ -182,8 +185,9 @@ class SubscriptionManagement implements SubscriptionManagementInterface
 
         $customerId = (int)$this->userContext->getUserId();
 
-        $this->customerData->validateTokensCustomer($paymentToken, $customerId);
         $this->customerData->validateSubscriptionsCustomer($subscription, $customerId);
+        // Same rules as the storefront and admin paths: owner, Paytrail method, active, not expired.
+        $this->subscriptionTokenValidator->validate($paymentToken, $subscription);
 
         $subscription->setSelectedToken($paymentToken->getEntityId());
 

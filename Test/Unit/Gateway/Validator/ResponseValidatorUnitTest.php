@@ -42,14 +42,17 @@ class ResponseValidatorUnitTest extends TestCase
     /**
      * @var array
      */
-    private                                                                                                     $shouldPass = [
+    private $shouldPass = [
         'checkout-account'   => 'invalid-checkout-accountid',
         'checkout-reference' => 'invalid-checkout-reference',
         'checkout-algorithm' => 'sha257',
         'signature'          => 'test-signature'
     ];
 
-    private  $resultMock;
+    /**
+     * @var \PHPUnit\Framework\MockObject\MockObject
+     */
+    private $resultMock;
 
     private function getSimpleMock($originalClassName)
     {
@@ -66,14 +69,12 @@ class ResponseValidatorUnitTest extends TestCase
             \Magento\Payment\Gateway\Validator\ResultInterfaceFactory::class
         )
             ->disableOriginalConstructor()
-            ->setMethods(['create'])
+            ->onlyMethods(['create'])
             ->getMock();
-
 
         // Create a mock for the result interface
         $this->resultMock = $this->getMockBuilder(ResultInterface::class)
             ->getMock();
-
 
         $this->hmacValidatorMock = $this->getSimpleMock(HmacValidator::class);
 
@@ -90,15 +91,15 @@ class ResponseValidatorUnitTest extends TestCase
     public function testValidateCreatesValidResult()
     {
         $this->resultInterfaceFactoryMock->expects($this->once())->method('create')->with([
-                                                                                              'isValid'          => false,
-                                                                                              'failsDescription' => [
-                                                                                                  0 => 'Request MerchantId is empty',
-                                                                                                  1 => 'Response and Request merchant ids does not match',
-                                                                                                  2 => 'Invalid response data from Paytrail',
-                                                                                                  3 => 'Invalid response data from Paytrail'
-                                                                                              ],
-                                                                                              'errorCodes'       => []
-                                                                                          ]);
+            'isValid'          => false,
+            'failsDescription' => [
+                0 => 'Request MerchantId is empty',
+                1 => 'Response and Request merchant ids does not match',
+                2 => 'Invalid response data from Paytrail',
+                3 => 'Invalid response data from Paytrail'
+            ],
+            'errorCodes'       => []
+        ]);
 
         $this->responseValidator->validate($this->shouldPass);
     }
@@ -109,14 +110,15 @@ class ResponseValidatorUnitTest extends TestCase
     public function testValidateCreatesInValidResult()
     {
         $this->resultInterfaceFactoryMock->expects($this->once())->method('create')->with([
-                                                                                              'isValid'          => false,
-                                                                                              'failsDescription' => [
-                                                                                                  0 => 'Request MerchantId is empty',
-                                                                                                  1 => 'Response and Request merchant ids does not match',
-                                                                                                  2 => 'Invalid response data from Paytrail',
-                                                                                                  3 => 'Invalid response data from Paytrail'],
-                                                                                              'errorCodes'       => []]
-        );
+            'isValid'          => false,
+            'failsDescription' => [
+                0 => 'Request MerchantId is empty',
+                1 => 'Response and Request merchant ids does not match',
+                2 => 'Invalid response data from Paytrail',
+                3 => 'Invalid response data from Paytrail'
+            ],
+            'errorCodes'       => []
+        ]);
 
         $this->responseValidator->validate($this->shouldFail);
     }
@@ -185,5 +187,30 @@ class ResponseValidatorUnitTest extends TestCase
         $falseResult = $this->responseValidator->validateResponse($this->shouldFail);
 
         self::assertFalse($falseResult);
+    }
+
+    /**
+     * Missing params must produce an invalid result instead of an "Undefined array key" error.
+     *
+     * @return void
+     */
+    public function testMissingParamsProduceInvalidResult()
+    {
+        $this->resultInterfaceFactoryMock->expects($this->once())->method('create')
+            ->with($this->callback(static fn(array $data) => $data['isValid'] === false))
+            ->willReturn($this->resultMock);
+
+        $this->responseValidator->validate([]);
+    }
+
+    /**
+     * @return void
+     */
+    public function testMissingSignatureIsNotValidated()
+    {
+        $this->hmacValidatorMock->expects($this->never())->method('validateHmac');
+
+        self::assertFalse($this->responseValidator->validateResponse(['checkout-account' => '375917']));
+        self::assertFalse($this->responseValidator->validateResponse(['signature' => ['array']]));
     }
 }

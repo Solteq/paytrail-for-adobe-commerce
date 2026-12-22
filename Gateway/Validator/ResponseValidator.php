@@ -33,16 +33,17 @@ class ResponseValidator extends AbstractValidator
     {
         $isValid = true;
         $fails = [];
+        $responseMerchantId = $validationSubject['checkout-account'] ?? '';
 
         if ($this->isRequestMerchantIdEmpty($this->gatewayConfig->getMerchantId())) {
             $fails[] = "Request MerchantId is empty";
         }
 
-        if ($this->isResponseMerchantIdEmpty($validationSubject["checkout-account"])) {
+        if ($this->isResponseMerchantIdEmpty($responseMerchantId)) {
             $fails[] = "Response MerchantId is empty";
         }
 
-        if ($this->isMerchantIdValid($validationSubject["checkout-account"]) == false) {
+        if ($this->isMerchantIdValid($responseMerchantId) == false) {
             $fails[] = "Response and Request merchant ids does not match";
         }
 
@@ -50,7 +51,7 @@ class ResponseValidator extends AbstractValidator
             $fails[] = "Invalid response data from Paytrail";
         }
 
-        if ($this->validateAlgorithm($validationSubject["checkout-algorithm"]) == false) {
+        if ($this->validateAlgorithm($validationSubject['checkout-algorithm'] ?? '') == false) {
             $fails[] = "Invalid response data from Paytrail";
         }
 
@@ -117,6 +118,11 @@ class ResponseValidator extends AbstractValidator
      */
     public function validateResponse($params)
     {
-        return $this->hmacValidator->validateHmac($params, $params["signature"]);
+        $signature = $params['signature'] ?? '';
+        if (!is_string($signature) || $signature === '') {
+            return false;
+        }
+
+        return $this->hmacValidator->validateHmac($params, $signature);
     }
 }

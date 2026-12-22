@@ -15,6 +15,7 @@ use Magento\Sales\Model\OrderFactory;
 use Paytrail\PaymentService\Controller\Redirect\Index;
 use Paytrail\PaymentService\Gateway\Config\Config;
 use Paytrail\PaymentService\Model\Email\Order\PendingOrderEmailConfirmation;
+use Paytrail\PaymentService\Model\PaymentMethod\OrderPaymentMethodData;
 use Paytrail\PaymentService\Model\ProviderForm;
 use Paytrail\PaymentService\Model\Receipt\ProcessService;
 use Paytrail\PaymentService\Model\Ui\DataProvider\PaymentProvidersData;
@@ -97,7 +98,11 @@ class RedirectIndexUnitTest extends TestCase
     /**
      * @var MockObject
      */
-    private            $ProviderForm;
+    private $ProviderForm;
+
+    /**
+     * @var MockObject
+     */
     private MockObject $resultMock;
 
     private function getSimpleMock($originalClassName)
@@ -144,7 +149,8 @@ class RedirectIndexUnitTest extends TestCase
             $this->commandManagerPoolMock,
             $this->processServiceMock,
             $this->paymentProvidersData,
-            $this->ProviderForm
+            $this->ProviderForm,
+            $this->getSimpleMock(OrderPaymentMethodData::class)
         );
 
         $this->jsonMock         = $this->getSimpleMock(Json::class);
