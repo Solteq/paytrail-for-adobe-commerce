@@ -25,6 +25,15 @@ use Psr\Log\LoggerInterface;
 class Delete implements HttpPostActionInterface
 {
     /**
+     * Messages thrown by CardManagement::delete() that are safe to show to the customer.
+     * Any other error may contain internal details and is replaced by a generic message.
+     */
+    private const CUSTOMER_FACING_ERRORS = [
+        'Card not found',
+        'The card has active subscriptions',
+    ];
+
+    /**
      * @param Context $context
      * @param Session $customerSession
      * @param PaymentTokenManagementInterface $paymentTokenManagement
@@ -78,7 +87,12 @@ class Delete implements HttpPostActionInterface
             $this->cardManagement->delete((string)$paymentToken->getEntityId());
             $this->context->getMessageManager()->addSuccessMessage(__('Stored Payment Method was successfully removed'));
         } catch (LocalizedException $e) {
-            $this->context->getMessageManager()->addErrorMessage($e->getMessage());
+            if (in_array($e->getRawMessage(), self::CUSTOMER_FACING_ERRORS, true)) {
+                $this->context->getMessageManager()->addErrorMessage($e->getMessage());
+            } else {
+                $this->logger->error($e->getMessage());
+                $this->context->getMessageManager()->addErrorMessage(__('Deletion failure. Please try again.'));
+            }
         } catch (Exception $e) {
             $this->logger->error($e->getMessage());
             $this->context->getMessageManager()->addErrorMessage(__('Deletion failure. Please try again.'));

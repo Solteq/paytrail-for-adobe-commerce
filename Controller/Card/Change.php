@@ -73,25 +73,39 @@ class Change implements \Magento\Framework\App\ActionInterface
             return $resultRedirect;
         }
 
+        // Missing and foreign subscriptions get the same generic message (no information disclosure).
         try {
             $subscription = $this->subscriptionRepositoryInterface->get((int)$subscriptionId);
             $this->customerDataValidator->validateSubscriptionsCustomer(
                 $subscription,
                 (int)$this->customerSession->getCustomerId()
             );
+        } catch (LocalizedException $e) {
+            $this->logger->warning($e->getMessage());
+            $this->context->getMessageManager()->addErrorMessage(__('Unable to change card'));
 
-            $paymentToken = $this->paymentTokenRepository->getById(
-                (int)$selectedToken[SubscriptionInterface::FIELD_ENTITY_ID]
-            );
+            return $resultRedirect;
+        }
+
+        $paymentToken = $this->paymentTokenRepository->getById(
+            (int)$selectedToken[SubscriptionInterface::FIELD_ENTITY_ID]
+        );
+
+        // Card validation messages are meant for the customer (expired, inactive...).
+        try {
             $this->subscriptionTokenValidator->validate($paymentToken, $subscription);
+        } catch (LocalizedException $e) {
+            $this->context->getMessageManager()->addErrorMessage(__('Unable to change card: %1', $e->getMessage()));
 
+            return $resultRedirect;
+        }
+
+        // Save errors may contain internal details (e.g. SQL) - log them, show a generic message.
+        try {
             $subscription->setSelectedToken((int)$paymentToken->getEntityId());
             $this->subscriptionRepositoryInterface->save($subscription);
 
             $this->context->getMessageManager()->addSuccessMessage(__('Card for subscription changed successfully'));
-        } catch (LocalizedException $e) {
-            $this->logger->warning($e->getMessage());
-            $this->context->getMessageManager()->addErrorMessage(__('Unable to change card: %1', $e->getMessage()));
         } catch (Exception $e) {
             $this->logger->error($e->getMessage());
             $this->context->getMessageManager()->addErrorMessage(__('Unable to change card'));
