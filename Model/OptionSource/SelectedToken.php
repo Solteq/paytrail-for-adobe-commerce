@@ -6,6 +6,10 @@ namespace Paytrail\PaymentService\Model\OptionSource;
 use Magento\Framework\App\Request\Http;
 use Magento\Framework\Serialize\SerializerInterface;
 use Magento\Vault\Model\PaymentTokenManagement;
+use Paytrail\PaymentService\Api\Data\SubscriptionInterface;
+use Paytrail\PaymentService\Api\SubscriptionRepositoryInterface;
+use Paytrail\PaymentService\Gateway\Config\Config;
+use Paytrail\PaymentService\Model\Validation\SubscriptionToken;
 use Paytrail\PaymentService\Api\SubscriptionLinkRepositoryInterface;
 use Paytrail\PaymentService\Model\ResourceModel\Subscription\CollectionFactory;
 use Magento\Sales\Model\OrderRepository;
@@ -45,13 +49,17 @@ class SelectedToken implements \Magento\Framework\Data\OptionSourceInterface
      * @param PaymentTokenManagement $paymentTokenManagement
      * @param SerializerInterface $serializer
      * @param SubscriptionLinkRepositoryInterface $subscriptionLinkRepoInterface
+     * @param SubscriptionRepositoryInterface $subscriptionRepository
+     * @param SubscriptionToken $subscriptionTokenValidator
      */
     public function __construct(
         OrderRepository                     $orderRepository,
         Http                                $request,
         PaymentTokenManagement              $paymentTokenManagement,
         SerializerInterface                 $serializer,
-        SubscriptionLinkRepositoryInterface $subscriptionLinkRepoInterface
+        SubscriptionLinkRepositoryInterface $subscriptionLinkRepoInterface,
+        private SubscriptionRepositoryInterface $subscriptionRepository,
+        private SubscriptionToken           $subscriptionTokenValidator
     ) {
         $this->orderRepository               = $orderRepository;
         $this->request                       = $request;
@@ -70,18 +78,77 @@ class SelectedToken implements \Magento\Framework\Data\OptionSourceInterface
         $returnArray = [];
         $orderId     = $this->getOrderIdFromUrl();
         $customerId  = $this->getCustomerIdFromOrderId($orderId);
-        foreach ($this->getVaultCardToken($customerId) as $paymentToken) {
-            if ($paymentToken->getIsActive() && $paymentToken->getIsVisible()) {
-                $returnArray[] = [
+
+        // Only active, visible and not expired Paytrail cards can be selected.
+        foreach ($this->paymentTokenManagement->getVisibleAvailableTokens($customerId) as $paymentToken) {
+            if ($paymentToken->getPaymentMethodCode() !== Config::VAULT_CODE
+                || $this->subscriptionTokenValidator->isExpired($paymentToken->getExpiresAt())
+            ) {
+                continue;
+            }
+            $returnArray[] = [
+                'value' => $paymentToken->getId(),
+                'label' => $this->getTokenLabel($paymentToken)
+            ];
+        }
+
+        $currentOption = $this->getCurrentTokenOption(array_column($returnArray, 'value'));
+        if ($currentOption) {
+            array_unshift($returnArray, $currentOption);
+        }
+
+        return $returnArray;
+    }
+
+    /**
+     * Keep the currently assigned card visible when it is no longer valid (e.g. expired),
+     * so the form doesn't silently switch to another card. Saving it is blocked server side.
+     *
+     * @param array $validTokenIds
+     *
+     * @return array|null
+     */
+    private function getCurrentTokenOption(array $validTokenIds): ?array
+    {
+        try {
+            $subscription = $this->subscriptionRepository->get((int)$this->request->getParam('id'));
+        } catch (\Magento\Framework\Exception\NoSuchEntityException $e) {
+            return null;
+        }
+
+        $currentTokenId = (int)$subscription->getData(SubscriptionInterface::FIELD_SELECTED_TOKEN);
+        if (!$currentTokenId || in_array($currentTokenId, array_map('intval', $validTokenIds), true)) {
+            return null;
+        }
+
+        foreach ($this->getVaultCardToken($subscription->getCustomerId()) as $paymentToken) {
+            if ((int)$paymentToken->getId() === $currentTokenId) {
+                return [
                     'value' => $paymentToken->getId(),
-                    'label' => '**** **** **** ' . $this->serializer->unserialize(
-                            $paymentToken->getTokenDetails()
-                        )[self::MASKED_CC_VALUE]
+                    'label' => $this->getTokenLabel($paymentToken) . ' (' . __('expired or inactive') . ')'
                 ];
             }
         }
 
-        return $returnArray;
+        return null;
+    }
+
+    /**
+     * Build option label for a token.
+     *
+     * @param \Magento\Vault\Api\Data\PaymentTokenInterface $paymentToken
+     *
+     * @return string
+     */
+    private function getTokenLabel($paymentToken): string
+    {
+        $details = $this->serializer->unserialize($paymentToken->getTokenDetails());
+        $label   = '**** **** **** ' . ($details[self::MASKED_CC_VALUE] ?? '');
+        if (!empty($details['expirationDate'])) {
+            $label .= ' (' . __('expires') . ' ' . $details['expirationDate'] . ')';
+        }
+
+        return $label;
     }
 
     /**

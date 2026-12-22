@@ -115,7 +115,8 @@ class Collection extends AbstractCollection implements SubscriptionSearchResultI
             [
                 'token' => 'public_hash',
                 'token_active' => 'is_active',
-                'token_visible' => 'is_visible'
+                'token_visible' => 'is_visible',
+                'token_expires_at' => 'expires_at'
             ]
         );
 
