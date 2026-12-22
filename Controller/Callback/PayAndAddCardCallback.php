@@ -17,6 +17,7 @@ use Magento\Vault\Model\PaymentTokenManagement;
 use Monolog\Logger;
 use Paytrail\PaymentService\Controller\Receipt\Index as Receipt;
 use Paytrail\PaymentService\Gateway\Config\Config;
+use Paytrail\PaymentService\Gateway\Validator\ResponseValidator;
 use Paytrail\PaymentService\Logger\PaytrailLogger;
 use Paytrail\PaymentService\Model\FinnishReferenceNumber;
 use Paytrail\PaymentService\Model\Receipt\ProcessPayment;
@@ -50,6 +51,7 @@ class PayAndAddCardCallback implements ActionInterface
      * @param PaymentTokenManagement $paymentTokenManagement
      * @param EncryptorInterface $encryptor
      * @param PaytrailLogger $logger
+     * @param ResponseValidator $responseValidator
      */
     public function __construct(
         private Session                         $session,
@@ -63,7 +65,8 @@ class PayAndAddCardCallback implements ActionInterface
         private PaymentTokenRepositoryInterface $tokenRepository,
         private PaymentTokenManagement          $paymentTokenManagement,
         private EncryptorInterface              $encryptor,
-        private PaytrailLogger                  $logger
+        private PaytrailLogger                  $logger,
+        private ResponseValidator               $responseValidator
     ) {
     }
 
@@ -74,29 +77,51 @@ class PayAndAddCardCallback implements ActionInterface
      */
     public function execute(): ResultInterface
     {
+        $response      = $this->resultFactory->create(ResultFactory::TYPE_JSON);
+        $params        = $this->request->getParams();
+        $responseError = [];
+
         try {
             $this->logger->logData(
                 Logger::NOTICE,
                 'Callback from Paytrail received' . PHP_EOL .
-                'params: ' . json_encode($this->request->getParams(), JSON_PRETTY_PRINT)
+                'params: ' . json_encode($params, JSON_PRETTY_PRINT)
             );
 
-            $reference     = $this->request->getParam('checkout-reference');
-            $response      = $this->resultFactory->create(ResultFactory::TYPE_JSON);
-            $responseError = [];
+            // Signature must be verified before any data from the request is used.
+            $validation = $this->responseValidator->validate($params);
+            if (!$validation->isValid()) {
+                $this->logger->logData(
+                    Logger::WARNING,
+                    'PayAndAddCard callback rejected: ' . implode(', ', $validation->getFailsDescription())
+                );
 
-            $order  = $this->referenceNumber->getOrderByReference($reference);
+                return $response->setData([
+                    'success' => 'false',
+                    'error'   => ['process_error' => 'Invalid request']
+                ]);
+            }
+
+            $order  = $this->referenceNumber->getOrderByReference($params['checkout-reference'] ?? '');
             $status = $order->getStatus();
 
-            // save credit card
-            if ($this->request->getParam('checkout-card-token')) {
-                $this->processCardToken($this->request->getParams(), $order);
+            // save credit card only for a successful payment of a registered customer
+            if (!empty($params['checkout-card-token'])
+                && ($params['checkout-status'] ?? '') === 'ok'
+                && $order->getCustomerId()
+            ) {
+                try {
+                    $this->processCardToken($params, $order);
+                } catch (\Exception $e) {
+                    // saving the card must not block processing of the payment itself
+                    $this->logger->error('PayAndAddCard callback: unable to save card: ' . $e->getMessage());
+                }
             }
 
             if ($status == 'pending_payment' || in_array($status, Receipt::ORDER_CANCEL_STATUSES)) {
                 // order status could be changed by receipt
                 // if not, status change needs to be forced by processing the payment
-                $responseError = $this->processPayment->process($this->request->getParams(), $this->session);
+                $responseError = $this->processPayment->process($params, $this->session);
 
                 $this->logger->debugLog(
                     'request',
@@ -108,7 +133,8 @@ class PayAndAddCardCallback implements ActionInterface
             }
         } catch (\Exception $e) {
             $this->logger->error($e->getMessage());
-            $responseError['process_error'] = $e->getMessage();
+            // don't expose internal error details in the response
+            $responseError['process_error'] = 'Unable to process callback';
         }
 
         return $response->setData([
@@ -127,6 +153,8 @@ class PayAndAddCardCallback implements ActionInterface
      */
     public function processCardToken($params, $order)
     {
+        $this->validateCardParams($params);
+
         $customerId   = $order->getCustomerId();
         $tokenDetails = $this->jsonSerializer->serialize(
             [
@@ -146,6 +174,31 @@ class PayAndAddCardCallback implements ActionInterface
             $this->tokenRepository->save($savedCard);
         } else {
             $this->saveToken($params, $publicHash, $customerId, $tokenDetails);
+        }
+    }
+
+    /**
+     * Validate unsigned card details sent with the callback.
+     *
+     * @param array $params
+     *
+     * @return void
+     * @throws LocalizedException
+     */
+    private function validateCardParams(array $params): void
+    {
+        $toString    = static fn($value): string => is_scalar($value) ? (string)$value : '';
+        $type        = $toString($params['type'] ?? null);
+        $partialPan  = $toString($params['partial_pan'] ?? null);
+        $expireMonth = $toString($params['expire_month'] ?? null);
+        $expireYear  = $toString($params['expire_year'] ?? null);
+
+        if (!isset($this->cardTypes[$type])
+            || !preg_match('/^\d{4}$/', $partialPan)
+            || !preg_match('/^\d{1,2}$/', $expireMonth) || (int)$expireMonth < 1 || (int)$expireMonth > 12
+            || !preg_match('/^\d{4}$/', $expireYear)
+        ) {
+            throw new LocalizedException(__('Invalid card data in Paytrail callback'));
         }
     }
 
