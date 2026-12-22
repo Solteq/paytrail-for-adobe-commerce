@@ -12,8 +12,7 @@ use Magento\Framework\Exception\CouldNotSaveException;
 use Magento\Framework\Exception\NoSuchEntityException;
 use Magento\Framework\Message\ManagerInterface;
 use Magento\Vault\Api\Data\PaymentTokenInterface;
-use Magento\Vault\Api\PaymentTokenRepositoryInterface;
-use Magento\Vault\Model\ResourceModel\PaymentToken;
+use Magento\Vault\Api\PaymentTokenManagementInterface;
 use Paytrail\PaymentService\Api\Data\SubscriptionInterface;
 use Paytrail\PaymentService\Api\SubscriptionRepositoryInterface;
 use Paytrail\PaymentService\Controller\Card\Change;
@@ -36,13 +35,9 @@ class ChangeTest extends TestCase
      */
     private SubscriptionRepositoryInterface|MockObject $subscriptionRepository;
     /**
-     * @var PaymentToken|MockObject
+     * @var PaymentTokenManagementInterface|MockObject
      */
-    private PaymentToken|MockObject $paymentTokenResource;
-    /**
-     * @var PaymentTokenRepositoryInterface|MockObject
-     */
-    private PaymentTokenRepositoryInterface|MockObject $paymentTokenRepository;
+    private PaymentTokenManagementInterface|MockObject $paymentTokenManagement;
     /**
      * @var PreventAdminActions|MockObject
      */
@@ -68,8 +63,7 @@ class ChangeTest extends TestCase
     protected function setUp(): void
     {
         $this->subscriptionRepository = $this->createMock(SubscriptionRepositoryInterface::class);
-        $this->paymentTokenResource   = $this->createMock(PaymentToken::class);
-        $this->paymentTokenRepository = $this->createMock(PaymentTokenRepositoryInterface::class);
+        $this->paymentTokenManagement = $this->createMock(PaymentTokenManagementInterface::class);
         $this->preventAdminActions    = $this->createMock(PreventAdminActions::class);
         $this->logger                 = $this->createMock(LoggerInterface::class);
 
@@ -108,12 +102,11 @@ class ChangeTest extends TestCase
             $context,
             $this->subscriptionRepository,
             $this->logger,
-            $this->paymentTokenResource,
             $customerSession,
             $this->preventAdminActions,
-            $this->paymentTokenRepository,
+            $this->paymentTokenManagement,
             new CustomerData(),
-            new SubscriptionToken()
+            new SubscriptionToken(new CustomerData())
         );
     }
 
@@ -188,7 +181,7 @@ class ChangeTest extends TestCase
 
     public function testUnknownCardIsRejected(): void
     {
-        $this->paymentTokenResource->method('getByPublicHash')->willReturn([]);
+        $this->paymentTokenManagement->method('getByPublicHash')->willReturn(null);
 
         $this->subscriptionRepository->expects($this->never())->method('get');
         $this->subscriptionRepository->expects($this->never())->method('save');
@@ -235,10 +228,9 @@ class ChangeTest extends TestCase
 
     private function givenCustomerToken(PaymentTokenInterface $token): void
     {
-        $this->paymentTokenResource->method('getByPublicHash')
+        $this->paymentTokenManagement->method('getByPublicHash')
             ->with('public-hash', self::CUSTOMER_ID)
-            ->willReturn([SubscriptionInterface::FIELD_ENTITY_ID => self::TOKEN_ID]);
-        $this->paymentTokenRepository->method('getById')->with(self::TOKEN_ID)->willReturn($token);
+            ->willReturn($token);
     }
 
     private function createToken(array $overrides = []): PaymentTokenInterface

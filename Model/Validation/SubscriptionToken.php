@@ -14,6 +14,14 @@ use Paytrail\PaymentService\Gateway\Config\Config;
 class SubscriptionToken
 {
     /**
+     * @param CustomerData $customerDataValidator
+     */
+    public function __construct(
+        private CustomerData $customerDataValidator
+    ) {
+    }
+
+    /**
      * Validate token can be assigned to the subscription.
      *
      * @param PaymentTokenInterface $paymentToken
@@ -28,15 +36,20 @@ class SubscriptionToken
             throw new LocalizedException(__('The selected card does not exist.'));
         }
 
-        if ((int)$paymentToken->getCustomerId() !== (int)$subscription->getCustomerId()) {
-            throw new LocalizedException(__("The selected card doesn't belong to the subscription's customer."));
+        try {
+            $this->customerDataValidator->validateTokensCustomer(
+                $paymentToken,
+                (int)$subscription->getCustomerId()
+            );
+        } catch (LocalizedException $e) {
+            throw new LocalizedException(__("The selected card doesn't belong to the subscription's customer."), $e);
         }
 
         if ($paymentToken->getPaymentMethodCode() !== Config::VAULT_CODE) {
             throw new LocalizedException(__('The selected card is not a Paytrail card.'));
         }
 
-        if (!$paymentToken->getIsActive() || !$paymentToken->getIsVisible()) {
+        if (!$this->isUsable($paymentToken)) {
             throw new LocalizedException(__('The selected card is not active.'));
         }
 
@@ -46,10 +59,25 @@ class SubscriptionToken
     }
 
     /**
+     * Check whether token is an active, visible Paytrail card token.
+     *
+     * @param PaymentTokenInterface $paymentToken
+     *
+     * @return bool
+     */
+    public function isUsable(PaymentTokenInterface $paymentToken): bool
+    {
+        return $paymentToken->getPaymentMethodCode() === Config::VAULT_CODE
+            && $paymentToken->getIsActive()
+            && $paymentToken->getIsVisible();
+    }
+
+    /**
      * Check whether token expiration date has passed.
      *
      * Card tokens store expires_at as the last second of the card's expiration month (UTC),
-     * so the card is valid as long as expires_at is in the future.
+     * so the card is valid as long as expires_at is in the future. Tokens without an expiration
+     * date (the column is nullable, e.g. legacy or migrated tokens) are treated as not expired.
      *
      * @param string|null $expiresAt
      *
@@ -57,8 +85,8 @@ class SubscriptionToken
      */
     public function isExpired(?string $expiresAt): bool
     {
-        if (!$expiresAt) {
-            return true;
+        if ($expiresAt === null || $expiresAt === '') {
+            return false;
         }
 
         $utc = new \DateTimeZone('UTC');

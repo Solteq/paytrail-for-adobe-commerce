@@ -6,29 +6,27 @@ namespace Paytrail\PaymentService\Controller\Card;
 use Exception;
 use Magento\Customer\Model\Session;
 use Magento\Framework\App\Action\Context;
+use Magento\Framework\App\Action\HttpPostActionInterface;
 use Magento\Framework\Controller\Result\Redirect;
 use Magento\Framework\Controller\ResultFactory;
 use Magento\Framework\Controller\ResultInterface;
 use Magento\Framework\Exception\LocalizedException;
-use Magento\Vault\Api\PaymentTokenRepositoryInterface;
-use Magento\Vault\Model\ResourceModel\PaymentToken;
-use Paytrail\PaymentService\Api\Data\SubscriptionInterface;
+use Magento\Vault\Api\PaymentTokenManagementInterface;
 use Paytrail\PaymentService\Api\SubscriptionRepositoryInterface;
 use Paytrail\PaymentService\Model\Validation\CustomerData;
 use Paytrail\PaymentService\Model\Validation\PreventAdminActions;
 use Paytrail\PaymentService\Model\Validation\SubscriptionToken;
 use Psr\Log\LoggerInterface;
 
-class Change implements \Magento\Framework\App\ActionInterface
+class Change implements HttpPostActionInterface
 {
     /**
      * @param Context $context
      * @param SubscriptionRepositoryInterface $subscriptionRepositoryInterface
      * @param LoggerInterface $logger
-     * @param PaymentToken $paymentToken
      * @param Session $customerSession
      * @param PreventAdminActions $preventAdminActions
-     * @param PaymentTokenRepositoryInterface $paymentTokenRepository
+     * @param PaymentTokenManagementInterface $paymentTokenManagement
      * @param CustomerData $customerDataValidator
      * @param SubscriptionToken $subscriptionTokenValidator
      */
@@ -36,10 +34,9 @@ class Change implements \Magento\Framework\App\ActionInterface
         private Context                         $context,
         private SubscriptionRepositoryInterface $subscriptionRepositoryInterface,
         private LoggerInterface                 $logger,
-        private PaymentToken                    $paymentToken,
         private Session                         $customerSession,
         private PreventAdminActions             $preventAdminActions,
-        private PaymentTokenRepositoryInterface $paymentTokenRepository,
+        private PaymentTokenManagementInterface $paymentTokenManagement,
         private CustomerData                    $customerDataValidator,
         private SubscriptionToken               $subscriptionTokenValidator
     ) {
@@ -65,12 +62,14 @@ class Change implements \Magento\Framework\App\ActionInterface
         $subscriptionId   = $this->context->getRequest()->getParam('subscription_id');
         $selectedTokenRaw = $this->context->getRequest()->getParam('selected_token');
 
-        $selectedToken = $this->paymentToken->getByPublicHash(
-            $selectedTokenRaw,
-            (int)$this->customerSession->getCustomerId()
-        );
+        $paymentToken = $selectedTokenRaw
+            ? $this->paymentTokenManagement->getByPublicHash(
+                (string)$selectedTokenRaw,
+                (int)$this->customerSession->getCustomerId()
+            )
+            : null;
 
-        if (!$selectedToken) {
+        if (!$paymentToken) {
             $this->context->getMessageManager()->addErrorMessage(__('Unable to change card'));
             return $resultRedirect;
         }
@@ -88,10 +87,6 @@ class Change implements \Magento\Framework\App\ActionInterface
 
             return $resultRedirect;
         }
-
-        $paymentToken = $this->paymentTokenRepository->getById(
-            (int)$selectedToken[SubscriptionInterface::FIELD_ENTITY_ID]
-        );
 
         // Card validation messages are meant for the customer (expired, inactive...).
         try {

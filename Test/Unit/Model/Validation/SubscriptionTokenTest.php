@@ -7,6 +7,7 @@ use Magento\Framework\Exception\LocalizedException;
 use Magento\Vault\Api\Data\PaymentTokenInterface;
 use Paytrail\PaymentService\Api\Data\SubscriptionInterface;
 use Paytrail\PaymentService\Gateway\Config\Config;
+use Paytrail\PaymentService\Model\Validation\CustomerData;
 use Paytrail\PaymentService\Model\Validation\SubscriptionToken;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
@@ -27,7 +28,7 @@ class SubscriptionTokenTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->validator    = new SubscriptionToken();
+        $this->validator    = new SubscriptionToken(new CustomerData());
         $this->subscription = $this->createMock(SubscriptionInterface::class);
         $this->subscription->method('getCustomerId')->willReturn(self::CUSTOMER_ID);
     }
@@ -35,6 +36,16 @@ class SubscriptionTokenTest extends TestCase
     public function testValidTokenPasses(): void
     {
         $this->validator->validate($this->createToken(), $this->subscription);
+
+        $this->addToAssertionCount(1);
+    }
+
+    /**
+     * Legacy/migrated tokens may have no expires_at; they must stay usable.
+     */
+    public function testTokenWithoutExpiryDatePasses(): void
+    {
+        $this->validator->validate($this->createToken(['expires_at' => null]), $this->subscription);
 
         $this->addToAssertionCount(1);
     }
@@ -59,7 +70,6 @@ class SubscriptionTokenTest extends TestCase
             'inactive'         => [['is_active' => false], 'not active'],
             'hidden'           => [['is_visible' => false], 'not active'],
             'expired'          => [['expires_at' => self::date('-1 day')], 'has expired'],
-            'no expiry date'   => [['expires_at' => null], 'has expired'],
         ];
     }
 
@@ -76,8 +86,8 @@ class SubscriptionTokenTest extends TestCase
         return [
             'future'        => [self::date('+1 day'), false],
             'past'          => [self::date('-1 second'), true],
-            'null'          => [null, true],
-            'empty'         => ['', true],
+            'null'          => [null, false],
+            'empty'         => ['', false],
             'invalid'       => ['not-a-date', true],
         ];
     }

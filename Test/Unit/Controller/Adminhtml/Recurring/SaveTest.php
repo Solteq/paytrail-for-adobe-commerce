@@ -15,6 +15,7 @@ use Paytrail\PaymentService\Api\SubscriptionRepositoryInterface;
 use Paytrail\PaymentService\Controller\Adminhtml\Recurring\Save;
 use Paytrail\PaymentService\Gateway\Config\Config;
 use Paytrail\PaymentService\Model\Subscription;
+use Paytrail\PaymentService\Model\Validation\CustomerData;
 use Paytrail\PaymentService\Model\Validation\SubscriptionToken;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
@@ -237,7 +238,7 @@ class SaveTest extends TestCase
             $context,
             $this->subscriptionRepository,
             $this->paymentTokenRepository,
-            new SubscriptionToken()
+            new SubscriptionToken(new CustomerData())
         );
     }
 
