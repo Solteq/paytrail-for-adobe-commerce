@@ -13,6 +13,7 @@ use Paytrail\PaymentService\Model\ResourceModel\Subscription as SubscriptionReso
 use Paytrail\PaymentService\Model\ResourceModel\Subscription\CollectionFactory;
 use Paytrail\PaymentService\Model\Subscription;
 use Paytrail\PaymentService\Model\Token\Payment;
+use Paytrail\PaymentService\Model\Validation\SubscriptionToken;
 use Psr\Log\LoggerInterface;
 use \Paytrail\PaymentService\Model\ResourceModel\Subscription\Collection;
 
@@ -31,6 +32,7 @@ class OrderBiller
      * @param SubscriptionLinkRepositoryInterface $subscriptionLinkRepository
      * @param OrderSender $orderSender
      * @param OrderRepository $orderRepository
+     * @param SubscriptionToken $subscriptionTokenValidator
      */
     public function __construct(
         private PaymentCount                        $paymentCount,
@@ -43,6 +45,7 @@ class OrderBiller
         private SubscriptionLinkRepositoryInterface $subscriptionLinkRepository,
         private OrderSender                         $orderSender,
         private OrderRepository                     $orderRepository,
+        private SubscriptionToken                   $subscriptionTokenValidator,
     ) {
     }
 
@@ -106,6 +109,16 @@ class OrderBiller
             $this->logger->warning(
                 \__(
                     'Unable to charge subscription id: %id token is invalid',
+                    ['id' => $subscription->getId()]
+                )
+            );
+            $this->paymentCount->reduceFailureRetryCount($subscription);
+
+            $valid = false;
+        } elseif ($this->subscriptionTokenValidator->isExpired($subscription->getData('token_expires_at'))) {
+            $this->logger->warning(
+                \__(
+                    'Unable to charge subscription id: %id token has expired',
                     ['id' => $subscription->getId()]
                 )
             );
