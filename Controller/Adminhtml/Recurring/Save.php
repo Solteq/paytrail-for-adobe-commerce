@@ -8,9 +8,11 @@ use Magento\Framework\App\ResponseInterface;
 use Magento\Framework\Controller\Result\Redirect;
 use Magento\Framework\Controller\ResultFactory;
 use Magento\Framework\Controller\ResultInterface;
-use Magento\Framework\Exception\CouldNotSaveException;
-use Paytrail\PaymentService\Api\Data\SubscriptionLinkInterfaceFactory;
+use Magento\Framework\Exception\LocalizedException;
+use Magento\Vault\Api\PaymentTokenRepositoryInterface;
+use Paytrail\PaymentService\Api\Data\SubscriptionInterface;
 use Paytrail\PaymentService\Api\SubscriptionRepositoryInterface;
+use Paytrail\PaymentService\Model\Validation\SubscriptionToken;
 
 class Save implements HttpPostActionInterface
 {
@@ -19,41 +21,61 @@ class Save implements HttpPostActionInterface
      *
      * @param Context $context
      * @param SubscriptionRepositoryInterface $paymentRepo
-     * @param SubscriptionLinkInterfaceFactory $factory
+     * @param PaymentTokenRepositoryInterface $paymentTokenRepository
+     * @param SubscriptionToken $subscriptionTokenValidator
      */
     public function __construct(
-        private Context                          $context,
-        private SubscriptionRepositoryInterface  $paymentRepo,
-        private SubscriptionLinkInterfaceFactory $factory
+        private Context                         $context,
+        private SubscriptionRepositoryInterface $paymentRepo,
+        private PaymentTokenRepositoryInterface $paymentTokenRepository,
+        private SubscriptionToken               $subscriptionTokenValidator
     ) {
     }
 
     /**
      * Execute the save action for a recurring payment subscription.
      *
-     * @return ResponseInterface|Redirect|(Redirect&ResultInterface)|ResultInterface
-     * @throws \Magento\Framework\Exception\NoSuchEntityException
+     * Only fields editable in the admin form (retry_count, selected_token) are saved.
+     *
+     * @return ResponseInterface|Redirect|ResultInterface
      */
     public function execute()
     {
-        try {
-            $id = $this->context->getRequest()->getParam('entity_id');
+        $request        = $this->context->getRequest();
+        $resultRedirect = $this->context->getResultFactory()->create(ResultFactory::TYPE_REDIRECT);
+        $id             = (int)$request->getParam(SubscriptionInterface::FIELD_ENTITY_ID);
 
-            if ($id) {
-                $payment = $this->paymentRepo->get($id);
-            } else {
-                $payment = $this->factory->create();
+        if (!$id) {
+            $this->context->getMessageManager()->addErrorMessage(__('Recurring payment not found.'));
+
+            return $resultRedirect->setPath('recurring_payments/recurring');
+        }
+
+        try {
+            $subscription = $this->paymentRepo->get($id);
+
+            $retryCount = $request->getParam(SubscriptionInterface::FIELD_RETRY_COUNT);
+            if ($retryCount !== null && $retryCount !== '') {
+                if (!is_numeric($retryCount) || (int)$retryCount < 0) {
+                    throw new LocalizedException(__('Failure retries left must be a non-negative number.'));
+                }
+                $subscription->setRetryCount((int)$retryCount);
             }
 
-            $data = $this->context->getRequest()->getParams();
-            $payment->setData($data);
-            $resultRedirect = $this->context->getResultFactory()->create(ResultFactory::TYPE_REDIRECT);
+            $selectedTokenId = (int)$request->getParam(SubscriptionInterface::FIELD_SELECTED_TOKEN);
+            $currentTokenId  = (int)$subscription->getData(SubscriptionInterface::FIELD_SELECTED_TOKEN);
+            if ($selectedTokenId && $selectedTokenId !== $currentTokenId) {
+                $paymentToken = $this->paymentTokenRepository->getById($selectedTokenId);
+                $this->subscriptionTokenValidator->validate($paymentToken, $subscription);
+                $subscription->setSelectedToken($selectedTokenId);
+            }
 
-            $this->paymentRepo->save($payment);
+            $this->paymentRepo->save($subscription);
+            $this->context->getMessageManager()->addSuccessMessage(__('Recurring payment has been saved.'));
             $resultRedirect->setPath('recurring_payments/recurring');
-        } catch (CouldNotSaveException $e) {
+        } catch (LocalizedException $e) {
             $this->context->getMessageManager()->addErrorMessage($e->getMessage());
-            $resultRedirect->setPath('recurring_payments/recurring/edit', ['id' => $id]);
+            $resultRedirect->setPath('recurring_payments/recurring/view', ['id' => $id]);
         }
 
         return $resultRedirect;
